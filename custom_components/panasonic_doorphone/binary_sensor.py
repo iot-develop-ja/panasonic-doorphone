@@ -53,8 +53,12 @@ class DoorphoneOpeningSensor(CoordinatorEntity[DoorphoneCoordinator], BinarySens
 
     @property
     def available(self) -> bool:
+        return super().available and self._device_no in self.coordinator.data["sensors"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int]:
         sensor = self.coordinator.data["sensors"].get(self._device_no)
-        return super().available and sensor is not None and sensor["EnableStatus"] == 1
+        return {} if sensor is None else {"enable_status": sensor["EnableStatus"]}
 
     @property
     def is_on(self) -> bool | None:
