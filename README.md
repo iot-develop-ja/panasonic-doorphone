@@ -75,6 +75,31 @@ actions:
 
 Armed home (`alarm_control_panel.alarm_arm_home`) is available as well and can be used from your own automations or dashboards.
 
+## Doorbell (optional)
+
+When a cloud authentication value is set, the integration keeps a connection to Panasonic's cloud and exposes:
+
+| Entity | Type | Description |
+|---|---|---|
+| `event.panasonic_doorphone_doorbell` | Event (doorbell) | Fires `ring` when the doorbell rings. Use it as an automation trigger. |
+| `binary_sensor.panasonic_doorphone_ringing` | Binary sensor | On while the call is ringing |
+| `binary_sensor.panasonic_doorphone_cloud_connection` | Binary sensor (diagnostic) | Whether the cloud connection is up |
+
+```yaml
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: event.panasonic_doorphone_doorbell
+    options:
+      event_type:
+        - ring
+```
+
+- **Getting the value:** the integration cannot register a handset by itself yet, so the value has to be taken from a handset that is already registered (for example the official app on an Android phone). `tools/viana_export_signature.py` writes it to a private file from a copy of the app's data. A proper registration feature is in development.
+- **The value is a secret.** Anyone who has it can use that handset registration. Do not post it publicly.
+- **One registration, one client.** The same handset registration cannot be used by the official app and Home Assistant at the same time. Keep the app closed.
+- Set it from the integration page: Configure (reconfigure) → "Cloud authentication value". Leave it empty to keep the doorbell off.
+
 ## Notes
 
 - The base unit uses a self-signed certificate chain, so certificate verification is disabled for connections to the IP address you enter.

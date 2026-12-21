@@ -3,20 +3,38 @@
     "step": {
       "user": {
         "title": "Panasonic Doorphone",
-        "description": "Enter the IP address of the indoor base unit and the device ID of a Wi-Fi handset already registered to it.",
+        "description": "Enter the IP address of the indoor base unit and the device ID of a Wi-Fi handset already registered to it. The cloud authentication value is optional and only needed for the doorbell.",
         "data": {
           "host": "Base unit IP address",
-          "device_id": "Device ID"
+          "device_id": "Device ID",
+          "viana_signature": "Cloud authentication value (optional)"
+        },
+        "data_description": {
+          "viana_signature": "Needed for the doorbell. It is a secret. The same registration cannot be used by the official app at the same time."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Panasonic Doorphone",
+        "description": "Change the base unit IP address or set the cloud authentication value for the doorbell. Leave the value empty to keep the current one.",
+        "data": {
+          "host": "Base unit IP address",
+          "viana_signature": "Cloud authentication value (optional)",
+          "remove_viana_signature": "Remove the cloud authentication value (disables the doorbell)"
+        },
+        "data_description": {
+          "viana_signature": "Needed for the doorbell. It is a secret. The same registration cannot be used by the official app at the same time."
         }
       }
     },
     "error": {
       "cannot_connect": "Could not connect to the base unit. Check the IP address and that Home Assistant is on the same network.",
       "invalid_auth": "The base unit rejected the request. Check the device ID.",
-      "unknown": "An unexpected error occurred."
+      "unknown": "An unexpected error occurred.",
+      "invalid_viana_signature": "The cloud authentication value is not in the expected format."
     },
     "abort": {
-      "already_configured": "This device is already configured."
+      "already_configured": "This device is already configured.",
+      "reconfigure_successful": "The configuration was updated."
     }
   },
   "entity": {
@@ -26,6 +44,26 @@
       },
       "last_sensor_link_lost": {
         "name": "Last sensor link lost"
+      }
+    },
+    "event": {
+      "doorbell": {
+        "name": "Doorbell",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "ring": "ring"
+            }
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "ringing": {
+        "name": "Ringing"
+      },
+      "cloud_connected": {
+        "name": "Cloud connection"
       }
     }
   }

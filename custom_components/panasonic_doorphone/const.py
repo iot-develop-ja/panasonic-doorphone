@@ -2,6 +2,10 @@ DOMAIN = "panasonic_doorphone"
 
 CONF_HOST = "host"
 CONF_DEVICE_ID = "device_id"
+CONF_VIANA_SIGNATURE = "viana_signature"
+CONF_REMOVE_VIANA_SIGNATURE = "remove_viana_signature"
+
+DATA_VIANA = f"{DOMAIN}_viana"
 
 UPDATE_INTERVAL_SECONDS = 30
 SET_ARM_RETRIES = 3
