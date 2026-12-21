@@ -26,6 +26,8 @@ Unofficial Home Assistant integration for Panasonic Doorphone Connect compatible
 
 Registering a new handset from this integration is not supported yet. For now the device ID has to be entered manually.
 
+> **The device ID is a secret.** The base unit accepts any request on the LAN that carries a registered device ID, with no other authentication. Anyone on your network who knows it can change the arm mode. Do not post it publicly, and keep the base unit off the internet.
+
 ## Installation
 
 ### HACS (custom repository)
