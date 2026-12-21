@@ -39,6 +39,42 @@ Registering a new handset from this integration is not supported yet. For now th
 3. Download **Panasonic Doorphone** and restart Home Assistant
 4. Settings → Devices & services → Add integration → **Panasonic Doorphone**
 
+## Example: arm away when nobody is home
+
+With a presence helper such as `input_boolean.home_presence` (on = home, off = away):
+
+```yaml
+alias: Doorphone arm mode follows presence
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: input_boolean.home_presence
+    to: "off"
+    id: away
+  - trigger: state
+    entity_id: input_boolean.home_presence
+    to: "on"
+    id: home
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: away
+        sequence:
+          - action: alarm_control_panel.alarm_arm_away
+            target:
+              entity_id: alarm_control_panel.panasonic_doorphone
+      - conditions:
+          - condition: trigger
+            id: home
+        sequence:
+          - action: alarm_control_panel.alarm_disarm
+            target:
+              entity_id: alarm_control_panel.panasonic_doorphone
+```
+
+Armed home (`alarm_control_panel.alarm_arm_home`) is available as well and can be used from your own automations or dashboards.
+
 ## Notes
 
 - The base unit uses a self-signed certificate chain, so certificate verification is disabled for connections to the IP address you enter.

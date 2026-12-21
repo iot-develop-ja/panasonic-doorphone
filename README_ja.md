@@ -37,6 +37,42 @@ Panasonic「ドアホンコネクト」対応の親機をHome Assistantから使
 3. **Panasonic Doorphone** をダウンロードしてHome Assistantを再起動
 4. 設定 → デバイスとサービス → 統合を追加 → **Panasonic Doorphone**
 
+## 例: 外出したら警戒(留守)にする
+
+在宅フラグ（例: `input_boolean.home_presence`、ON=在宅 / OFF=外出）に合わせて切り替える自動化です。
+
+```yaml
+alias: ドアホンの警戒モードを在宅フラグに合わせる
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: input_boolean.home_presence
+    to: "off"
+    id: away
+  - trigger: state
+    entity_id: input_boolean.home_presence
+    to: "on"
+    id: home
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: away
+        sequence:
+          - action: alarm_control_panel.alarm_arm_away
+            target:
+              entity_id: alarm_control_panel.panasonic_doorphone
+      - conditions:
+          - condition: trigger
+            id: home
+        sequence:
+          - action: alarm_control_panel.alarm_disarm
+            target:
+              entity_id: alarm_control_panel.panasonic_doorphone
+```
+
+警戒(在宅)（`alarm_control_panel.alarm_arm_home`）も使えます。ご自身の自動化やダッシュボードから呼び出してください。
+
 ## 注意
 
 - 親機は自己署名の証明書チェーンを使うため、入力したIPアドレスへの接続では証明書の検証を行いません。
