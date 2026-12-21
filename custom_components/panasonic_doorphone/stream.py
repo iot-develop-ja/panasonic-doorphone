@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 
 from .manager import VianaManager
 from .viana.clips import first_frame_jpeg, save_clip
-from .viana.ring import RingRecorder
+from .viana.ring import RingRecorder, is_door_ring
 from .viana import MonitorError, MonitorSession, VianaError, calls
 from .viana.sip import SipRegistrar
 
@@ -65,7 +65,7 @@ class MonitorService:
         self._kick_ids = itertools.count(int.from_bytes(os.urandom(3), "big") << 4)
         self._seq_nos = itertools.count(1)
         self._clip_dir = clip_dir
-        self._recorder = RingRecorder(self._on_clip)
+        self._recorder = RingRecorder(self._on_clip, accept=is_door_ring)
         self._remove_handler = None
         self.last_image: bytes | None = None
         self.last_clip: Path | None = None
@@ -92,8 +92,7 @@ class MonitorService:
     def _on_notice(self, envelope) -> None:
         if self._lock.locked() or self._clip_dir is None:
             return
-        if self._recorder.handle_kick(envelope) and envelope.kick_id is not None:
-            self._hass.async_create_task(self._manager.async_send(calls.build_status_ack(envelope.kick_id, self._base_id)))
+        self._recorder.handle_kick(envelope)
 
     async def _on_clip(self, nals: list[bytes]) -> None:
         stem = datetime.now().strftime("ring-%Y%m%d-%H%M%S")

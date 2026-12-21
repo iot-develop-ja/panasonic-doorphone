@@ -101,7 +101,7 @@ async def test_service_saves_a_ring_clip_and_publishes_it(hass, tmp_path):
     assert manager.published == ["clip"]
 
 
-async def test_service_acks_and_records_a_ring_offer(hass, tmp_path):
+async def test_service_records_a_ring_offer_without_replying(hass, tmp_path):
     from pathlib import Path
 
     from custom_components.panasonic_doorphone.stream import MonitorService
@@ -112,6 +112,19 @@ async def test_service_acks_and_records_a_ring_offer(hass, tmp_path):
     service._recorder.handle_kick = lambda envelope: started.append(envelope) or True
     service._on_notice(KickEnvelope(root="notice", command="kick", kick_id=0xAB, params={"SDP": "x"}))
     await hass.async_block_till_done()
-    assert len(started) == 1 and len(manager.sent) == 1
-    service._on_notice(KickEnvelope(root="notice", command="kick", params={"SDP": "x"}))
-    assert len(manager.sent) == 1
+    assert len(started) == 1 and manager.sent == []
+
+
+def test_is_door_ring_tells_the_door_from_a_sensor_camera():
+    import json
+
+    from custom_components.panasonic_doorphone.viana.ring import is_door_ring
+
+    def notice(name, ringing):
+        payload = {"request": "notifyState", "attr": {"callStateArray": [{"mainCall": {"deviceName": name, "isRingSetting": ringing}}]}}
+        return KickEnvelope(root="notice", command="kick", params={"JSON": json.dumps(payload)})
+
+    assert is_door_ring(notice("door", True))
+    assert not is_door_ring(notice("door", False))
+    assert not is_door_ring(notice("nwcam", False))
+    assert not is_door_ring(KickEnvelope(root="notice", command="kick", params={}))

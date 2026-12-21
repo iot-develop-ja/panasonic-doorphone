@@ -19,7 +19,7 @@ from .sdp import SdpError, parse as parse_sdp
 
 _LOGGER = logging.getLogger(__name__)
 
-MAX_SECONDS = 20.0
+MAX_SECONDS = 40.0
 IDLE_SECONDS = 4.0
 EndpointFactory = Callable[[Callable[[], MediaReceiver]], Awaitable[tuple[Any, MediaReceiver]]]
 
@@ -27,6 +27,19 @@ EndpointFactory = Callable[[Callable[[], MediaReceiver]], Awaitable[tuple[Any, M
 async def _default_endpoint(factory: Callable[[], MediaReceiver]) -> tuple[Any, MediaReceiver]:
     loop = asyncio.get_running_loop()
     return await loop.create_datagram_endpoint(factory, local_addr=("0.0.0.0", 0))
+
+
+def is_door_ring(envelope: KickEnvelope) -> bool:
+    """True when the notice says a door unit is ringing (not a motion event of a sensor camera)."""
+    payload = envelope.json
+    calls = ((payload or {}).get("attr") or {}).get("callStateArray")
+    if not isinstance(calls, list):
+        return False
+    for call in calls:
+        main = call.get("mainCall") if isinstance(call, dict) else None
+        if isinstance(main, dict) and main.get("deviceName") == "door" and main.get("isRingSetting") is True:
+            return True
+    return False
 
 
 class RingRecorder:
@@ -39,7 +52,9 @@ class RingRecorder:
         max_seconds: float = MAX_SECONDS,
         idle_seconds: float = IDLE_SECONDS,
         endpoint_factory: EndpointFactory = _default_endpoint,
+        accept: Callable[[KickEnvelope], bool] = lambda envelope: True,
     ) -> None:
+        self._accept = accept
         self._on_done = on_done
         self._max = max_seconds
         self._idle = idle_seconds
@@ -54,7 +69,7 @@ class RingRecorder:
     def handle_kick(self, envelope: KickEnvelope) -> bool:
         """True when the envelope carried a usable video offer and a recording started."""
         text = envelope.params.get("SDP")
-        if not text or self.active:
+        if not text or self.active or not self._accept(envelope):
             return False
         try:
             sdp = parse_sdp(text)

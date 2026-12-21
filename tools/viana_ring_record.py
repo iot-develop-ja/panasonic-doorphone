@@ -2,9 +2,9 @@
 """Wait for the doorbell and record the video the base pushes to this handset.
 
 Uses the registration borrowed from the official app, so the app must be closed and the Home Assistant
-integration's cloud connection should be off while this runs. It listens, acknowledges the ring's video
+integration's cloud connection should be off while this runs. It listens, takes the ring's video
 offer, receives the video over UDP and writes a clip and a still under ~/.doorphone-secrets/captures/.
-Nothing is sent to the base except the acknowledgement, the SIP registration and the RTP keepalive.
+Nothing is sent to the base except the SIP registration and the RTP keepalive.
 
   python tools/viana_ring_record.py --base-ip 192.168.10.102 --sip-terminal 23 --wait 120
 """
@@ -40,7 +40,7 @@ async def run(args) -> int:
         result.update(nals=len(nals), mp4=str(mp4) if mp4 else None, jpeg=jpeg is not None)
         done.set()
 
-    recorder = ring.RingRecorder(on_done)
+    recorder = ring.RingRecorder(on_done, accept=ring.is_door_ring if args.door_only else (lambda envelope: True))
     registrar = None
     if args.sip_terminal:
         sip_mod = importlib.import_module("viana_standalone.sip")
@@ -62,7 +62,7 @@ async def run(args) -> int:
             print(f"{datetime.now():%H:%M:%S} inbound:", json.dumps(shape))
             if recorder.handle_kick(envelope):
                 print("video offer received; recording")
-                if envelope.kick_id is not None:
+                if args.ack and envelope.kick_id is not None:
                     asyncio.get_running_loop().create_task(channel.send(calls.build_status_ack(envelope.kick_id, base_id)))
 
         channel.add_handler(on_envelope)
@@ -101,6 +101,8 @@ def main() -> int:
     parser.add_argument("--app-dir", type=Path, default=common.DEFAULT_APP_DIR)
     parser.add_argument("--signature-file", default=str(common.SECRETS / "viana_signature.txt"))
     parser.add_argument("--out-dir", type=Path, default=common.SECRETS / "captures")
+    parser.add_argument("--ack", action="store_true", help="send a status kick back for the offer (it may end the ring early)")
+    parser.add_argument("--door-only", action="store_true", help="skip the sensor camera motion events")
     parser.add_argument("--keep", type=int, default=5)
     parser.add_argument("--wait", type=float, default=120.0)
     return asyncio.run(run(parser.parse_args()))
