@@ -96,3 +96,24 @@ def detect_ring(envelope: KickEnvelope) -> bool | None:
         if isinstance(main, dict) and main.get("isRingSetting") is True:
             return True
     return False
+
+
+def active_calls(envelope: KickEnvelope) -> set[tuple[str, int]] | None:
+    """Devices with a call in progress that is not ringing (a motion event), as (name, number).
+
+    None when the envelope is not a call-state notification.
+    """
+    payload = envelope.json
+    if not payload or payload.get("request") != "notifyState":
+        return None
+    calls = (payload.get("attr") or {}).get("callStateArray")
+    if not isinstance(calls, list):
+        return None
+    found: set[tuple[str, int]] = set()
+    for call in calls:
+        main = call.get("mainCall") if isinstance(call, dict) else None
+        if isinstance(main, dict) and main.get("isRingSetting") is False:
+            name, number = main.get("deviceName"), main.get("deviceNo")
+            if isinstance(name, str) and isinstance(number, int):
+                found.add((name, number))
+    return found

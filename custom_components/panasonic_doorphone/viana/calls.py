@@ -40,12 +40,14 @@ def build_get_state(kick_id: int, base_viana_id: str, seq_no: int) -> str:
     return build_kick("kickTerminal", kick_id, base_viana_id, [("JSON", payload)])
 
 
-def build_monitor_connect(kick_id: int, base_viana_id: str, seq_no: int, door_no: int, sdp_offer: str) -> str:
+def build_monitor_connect(
+    kick_id: int, base_viana_id: str, seq_no: int, door_no: int, sdp_offer: str, device_name: str = "door"
+) -> str:
     payload = json.dumps(
         {
             "request": "connect",
             "attr": {
-                "deviceInfo": {"deviceNo": door_no, "deviceName": "door"},
+                "deviceInfo": {"deviceNo": door_no, "deviceName": device_name},
                 "connectKind": 2,
                 "isSlowSpeedVideoReception": False,
             },

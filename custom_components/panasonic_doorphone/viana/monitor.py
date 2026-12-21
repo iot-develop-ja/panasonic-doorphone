@@ -44,6 +44,7 @@ class MonitorSession:
         on_video_nal: Callable[[bytes], None],
         on_audio_payload: Callable[[bytes], None] | None = None,
         door_no: int = 1,
+        device_name: str = "door",
         endpoint_factory: EndpointFactory = _default_endpoint,
         kick_ids: "itertools.count[int] | None" = None,
         seq_nos: "itertools.count[int] | None" = None,
@@ -53,6 +54,7 @@ class MonitorSession:
         self._base_id = base_viana_id
         self._local_ip = local_ip
         self._door_no = door_no
+        self._device_name = device_name
         self._endpoint = endpoint_factory
         self._kick_ids = kick_ids or itertools.count(1)
         self._seq_nos = seq_nos or itertools.count(1)
@@ -99,7 +101,9 @@ class MonitorSession:
         offer = build_phone_offer(self._local_ip, _local_port(audio_transport), _local_port(video_transport))
         try:
             await self._send_kick(
-                calls.build_monitor_connect(next(self._kick_ids), self._base_id, self._seq_no, self._door_no, offer)
+                calls.build_monitor_connect(
+                    next(self._kick_ids), self._base_id, self._seq_no, self._door_no, offer, self._device_name
+                )
             )
             try:
                 response = await asyncio.wait_for(self._response, self._timeout)

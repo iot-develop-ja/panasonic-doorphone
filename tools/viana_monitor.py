@@ -141,8 +141,8 @@ async def run_connect(viana, args) -> int:
         extra = json.loads(args.attr)
         original = calls.build_monitor_connect
 
-        def patched(kick_id, base_id_, seq_no, door_no, offer):
-            text = original(kick_id, base_id_, seq_no, door_no, offer)
+        def patched(kick_id, base_id_, seq_no, door_no, offer, device_name="door"):
+            text = original(kick_id, base_id_, seq_no, door_no, offer, device_name)
             start = text.index('{"request": "connect"')
             payload_end = text.index('"inHouse": true}', start) + len('"inHouse": true}')
             body = json.loads(text[start:payload_end])
@@ -186,7 +186,7 @@ async def run_connect(viana, args) -> int:
             await channel.send(text)
 
         session_obj = viana.MonitorSession(
-            send_kick, base_id, local_ip, capture.on_nal, capture.on_audio, door_no=args.door_no, kick_ids=kick_ids, seq_nos=seq_nos
+            send_kick, base_id, local_ip, capture.on_nal, capture.on_audio, door_no=args.door_no, device_name=args.device_name, kick_ids=kick_ids, seq_nos=seq_nos
         )
         channel.add_handler(on_envelope)
         code = 0
@@ -242,6 +242,7 @@ def parse_args(argv=None):
     parser.add_argument("--sip-terminal", help="register this terminal number (e.g. 23) over SIP before the call; needs --sip-mac-file")
     parser.add_argument("--sip-mac-file", type=Path, default=SECRETS / "sip_mac.txt")
     parser.add_argument("--attr", help='JSON merged into the connect "attr" (experiments), e.g. {"isSlowSpeedVideoReception": true}')
+    parser.add_argument("--device-name", default="door", help="door (door unit) or nwcam (sensor camera)")
     parser.add_argument("--door-no", type=int, default=1)
     parser.add_argument("--wait", type=float, default=12.0)
     args = parser.parse_args(argv)

@@ -7,6 +7,7 @@ CONF_REMOVE_VIANA_SIGNATURE = "remove_viana_signature"
 CONF_BASE_VIANA_ID = "base_viana_id"
 CONF_SIP_TERMINAL = "sip_terminal"
 CONF_CLIP_DIR = "clip_dir"
+CONF_SENSOR_CAMERA = "sensor_camera"
 
 DATA_VIANA = f"{DOMAIN}_viana"
 DATA_MONITOR = f"{DOMAIN}_monitor"

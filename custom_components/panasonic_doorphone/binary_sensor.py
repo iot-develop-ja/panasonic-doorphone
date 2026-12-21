@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .alarm_control_panel import device_info
-from .const import DATA_VIANA, DEVICE_KIND_WINDOW_SENSOR, DOMAIN
+from .const import CONF_SENSOR_CAMERA, DATA_VIANA, DEVICE_KIND_WINDOW_SENSOR, DOMAIN
 from .coordinator import DoorphoneCoordinator
 from .manager import VianaManager
 
@@ -29,7 +29,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
     manager: VianaManager | None = hass.data.get(DATA_VIANA, {}).get(entry.entry_id)
     if manager is not None:
-        async_add_entities([DoorphoneRingingSensor(manager, entry), DoorphoneCloudSensor(manager, entry)])
+        sensors = [
+            DoorphoneRingingSensor(manager, entry),
+            DoorphoneCloudSensor(manager, entry),
+            DoorphoneMotionSensor(manager, entry, "door", 1, "door_motion"),
+        ]
+        if entry.data.get(CONF_SENSOR_CAMERA):
+            sensors.append(DoorphoneMotionSensor(manager, entry, "nwcam", 1, "sensor_camera_motion"))
+        async_add_entities(sensors)
 
     @callback
     def _sync_device_names() -> None:
@@ -112,3 +119,18 @@ class DoorphoneCloudSensor(_ManagerSensor):
     @property
     def is_on(self) -> bool:
         return self._manager.connected
+
+
+class DoorphoneMotionSensor(_ManagerSensor):
+    """On while the base reports a motion event for one camera (a call in progress that is not ringing)."""
+
+    _attr_device_class = BinarySensorDeviceClass.MOTION
+
+    def __init__(self, manager: VianaManager, entry: ConfigEntry, device_name: str, device_no: int, key: str) -> None:
+        super().__init__(manager, entry, key)
+        self._attr_translation_key = key
+        self._device = (device_name, device_no)
+
+    @property
+    def is_on(self) -> bool:
+        return self._device in self._manager.motion
