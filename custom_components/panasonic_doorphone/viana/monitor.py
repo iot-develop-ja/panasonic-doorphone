@@ -66,6 +66,7 @@ class MonitorSession:
         self.audio: MediaReceiver | None = None
         self.video: MediaReceiver | None = None
         self.active = False
+        self.last_sdp = None
 
     def _video_payload(self, payload: bytes) -> None:
         for nal in self._depacketizer.push(payload):
@@ -114,6 +115,7 @@ class MonitorSession:
 
     def _configure(self, response: calls.ConnectResponse) -> None:
         sdp = response.sdp
+        self.last_sdp = sdp
         if sdp is None or sdp.connection_ip is None or sdp.audio is None or sdp.video is None:
             raise MonitorError("the base answer has no usable media description")
         for section, receiver in ((sdp.audio, self.audio), (sdp.video, self.video)):

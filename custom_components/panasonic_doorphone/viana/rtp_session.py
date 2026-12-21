@@ -31,6 +31,11 @@ class MediaReceiver(asyncio.DatagramProtocol):
         self.keepalive_interval = KEEPALIVE_INTERVAL
         self.media_packets = 0
         self.challenges = 0
+        self.raw_datagrams = 0
+        self.errors: list[str] = []
+        self.foreign_datagrams = 0
+        self.sizes: dict[int, int] = {}
+        self.sources: set[tuple[str, int]] = set()
 
     # -- asyncio protocol ---------------------------------------------------------
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
@@ -41,12 +46,17 @@ class MediaReceiver(asyncio.DatagramProtocol):
         self._transport = None
 
     def error_received(self, exc: Exception) -> None:
+        self.errors.append(type(exc).__name__)
         _LOGGER.debug("%s UDP error: %s", self.label, exc)
 
     def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
+        self.raw_datagrams += 1
+        self.sources.add(addr)
+        self.sizes[len(data)] = self.sizes.get(len(data), 0) + 1
         if self._base_addr is None or self._xor_data is None or self._auth is None:
             return
         if addr[0] != self._base_addr[0]:
+            self.foreign_datagrams += 1
             return
         if media.is_challenge(data):
             self.challenges += 1
