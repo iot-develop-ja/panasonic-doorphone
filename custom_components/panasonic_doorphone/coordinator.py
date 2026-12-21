@@ -7,7 +7,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import DoorphoneApi, DoorphoneError
+from .api import DoorphoneApi, DoorphoneBusyError, DoorphoneError
 from .const import DOMAIN, UPDATE_INTERVAL_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,6 +28,11 @@ class DoorphoneCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             info = await self.api.get_home_info()
             sensors = await self.api.get_sensors()
+        except DoorphoneBusyError as err:
+            if self.data is None:
+                raise UpdateFailed(str(err)) from err
+            _LOGGER.debug("Base unit is busy, keeping the previous data: %s", err)
+            return self.data
         except DoorphoneError as err:
             raise UpdateFailed(str(err)) from err
         home = info["data201"]
