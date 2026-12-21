@@ -164,3 +164,19 @@ async def test_other_errors_make_entities_unavailable(hass, entry):
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=40))
         await hass.async_block_till_done()
     assert hass.states.get("alarm_control_panel.panasonic_doorphone").state == "unavailable"
+
+
+async def test_sensor_name_follows_base_unit(hass, entry):
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    await setup(hass, entry)
+    renamed = sensors()
+    renamed[1]["deviceName"] = "Back door"
+    with patch(f"{API}.get_home_info", return_value=HOME_INFO), patch(f"{API}.get_sensors", return_value=renamed):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=40))
+        await hass.async_block_till_done()
+    state = hass.states.get("binary_sensor.panasonic_doorphone_window_sensor_4")
+    assert state.attributes["friendly_name"] == "Panasonic Doorphone Back door"

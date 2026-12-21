@@ -28,8 +28,12 @@ class DoorphoneOpeningSensor(CoordinatorEntity[DoorphoneCoordinator], BinarySens
         super().__init__(coordinator)
         self._device_no = device_no
         self._attr_unique_id = f"{entry.entry_id}_sensor_{device_no}"
-        self._attr_name = coordinator.data["sensors"][device_no]["deviceName"]
         self._attr_device_info = device_info(entry)
+
+    @property
+    def name(self) -> str | None:
+        sensor = self.coordinator.data["sensors"].get(self._device_no)
+        return sensor["deviceName"] if sensor else f"Sensor {self._device_no}"
 
     @property
     def available(self) -> bool:
