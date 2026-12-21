@@ -111,7 +111,7 @@ def test_payload_offset():
 
 def test_keepalive_shape():
     packet = media.build_keepalive(97)
-    assert len(packet) == 12 and packet[0] == 0x41 and packet[1] == 97
+    assert len(packet) == 12 and packet[0] == 0x43 and packet[1] == 97
     assert packet[2:8] == b"\x00" * 6
 
 
@@ -125,7 +125,7 @@ def test_challenge_response_follows_the_documented_algorithm():
     assert media.is_challenge(challenge)
     response = media.build_challenge_response(challenge, a, b)
     assert len(response) == 58
-    assert response[0] == 0x91 and response[1:16] == challenge[1:16]
+    assert response[0] == 0x93 and response[1:16] == challenge[1:16]
     key = bytes(x ^ y for x, y in zip(a, b))
     assert response[16:56] == bytes(c ^ key[i % 8] for i, c in enumerate(challenge[16:]))
     assert response[56:] == b"\x01\x00"

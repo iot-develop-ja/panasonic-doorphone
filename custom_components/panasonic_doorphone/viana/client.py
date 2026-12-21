@@ -87,6 +87,22 @@ class VianaListener:
         self._heartbeat = heartbeat
         self._last_ring: bool | None = None
         self.connected = asyncio.Event()
+        self._ws: aiohttp.ClientWebSocketResponse | None = None
+        self._notice_handlers: list[Handler] = []
+
+    def add_notice_handler(self, handler: Handler) -> Callable[[], None]:
+        self._notice_handlers.append(handler)
+
+        def remove() -> None:
+            if handler in self._notice_handlers:
+                self._notice_handlers.remove(handler)
+
+        return remove
+
+    async def send(self, text: str) -> None:
+        if self._ws is None or self._ws.closed:
+            raise VianaError("the kick channel is not connected")
+        await self._ws.send_str(text)
 
     async def _call(self, handler: Handler | RingHandler | None, arg) -> None:
         if handler is None:
@@ -108,6 +124,7 @@ class VianaListener:
             raise VianaError(f"WebSocket connect failed: {err}") from err
         try:
             await ws.send_str(build_auth(self._sig))
+            self._ws = ws
             self._last_ring = None
             self.connected.set()
             await self._call(self._on_connection, True)
@@ -123,6 +140,7 @@ class VianaListener:
                 return
             raise VianaError("kick channel closed by the server")
         finally:
+            self._ws = None
             self.connected.clear()
             await ws.close()
             await self._call(self._on_connection, False)
@@ -134,6 +152,8 @@ class VianaListener:
             _LOGGER.debug("Ignoring an unparseable kick frame")
             return
         await self._call(self._on_notice, envelope)
+        for handler in list(self._notice_handlers):
+            await self._call(handler, envelope)
         ringing = detect_ring(envelope)
         if ringing is not None and ringing != self._last_ring:
             self._last_ring = ringing

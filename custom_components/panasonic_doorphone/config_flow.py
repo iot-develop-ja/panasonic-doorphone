@@ -10,12 +10,33 @@ from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from .api import DoorphoneApi, DoorphoneConnectionError, DoorphoneError
-from .const import CONF_DEVICE_ID, CONF_HOST, CONF_REMOVE_VIANA_SIGNATURE, CONF_VIANA_SIGNATURE, DOMAIN
+from .const import (
+    CONF_BASE_VIANA_ID,
+    CONF_CLIP_DIR,
+    CONF_DEVICE_ID,
+    CONF_HOST,
+    CONF_REMOVE_VIANA_SIGNATURE,
+    CONF_SIP_TERMINAL,
+    CONF_VIANA_SIGNATURE,
+    DOMAIN,
+)
 from .viana import is_valid_signature
 
 _LOGGER = logging.getLogger(__name__)
 
 _SIGNATURE_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+_TERMINAL = vol.All(vol.Coerce(int), vol.Range(min=21, max=28))
+
+
+def _camera_data(user_input: dict[str, Any]) -> dict[str, Any]:
+    data: dict[str, Any] = {}
+    if base_id := (user_input.get(CONF_BASE_VIANA_ID) or "").strip():
+        data[CONF_BASE_VIANA_ID] = base_id
+    if user_input.get(CONF_SIP_TERMINAL):
+        data[CONF_SIP_TERMINAL] = int(user_input[CONF_SIP_TERMINAL])
+    if clip_dir := (user_input.get(CONF_CLIP_DIR) or "").strip():
+        data[CONF_CLIP_DIR] = clip_dir
+    return data
 
 
 async def _check_base_unit(hass, host: str, device_id: str) -> str | None:
@@ -51,6 +72,7 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data = {CONF_HOST: host, CONF_DEVICE_ID: device_id}
                 if signature:
                     data[CONF_VIANA_SIGNATURE] = signature
+                data.update(_camera_data(user_input))
                 return self.async_create_entry(title=f"Panasonic Doorphone ({host})", data=data)
 
         schema = vol.Schema(
@@ -58,6 +80,9 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_HOST, default=(user_input or {}).get(CONF_HOST, "")): str,
                 vol.Required(CONF_DEVICE_ID, default=(user_input or {}).get(CONF_DEVICE_ID, "")): str,
                 vol.Optional(CONF_VIANA_SIGNATURE): _SIGNATURE_SELECTOR,
+                vol.Optional(CONF_BASE_VIANA_ID): str,
+                vol.Optional(CONF_SIP_TERMINAL): _TERMINAL,
+                vol.Optional(CONF_CLIP_DIR): str,
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
@@ -78,6 +103,10 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data[CONF_VIANA_SIGNATURE] = signature
                 elif user_input.get(CONF_REMOVE_VIANA_SIGNATURE):
                     data.pop(CONF_VIANA_SIGNATURE, None)
+                data.pop(CONF_BASE_VIANA_ID, None)
+                data.pop(CONF_SIP_TERMINAL, None)
+                data.pop(CONF_CLIP_DIR, None)
+                data.update(_camera_data(user_input))
                 return self.async_update_reload_and_abort(entry, data=data)
 
         schema = vol.Schema(
@@ -85,6 +114,9 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str,
                 vol.Optional(CONF_VIANA_SIGNATURE): _SIGNATURE_SELECTOR,
                 vol.Optional(CONF_REMOVE_VIANA_SIGNATURE, default=False): bool,
+                vol.Optional(CONF_BASE_VIANA_ID, description={"suggested_value": entry.data.get(CONF_BASE_VIANA_ID)}): str,
+                vol.Optional(CONF_SIP_TERMINAL, description={"suggested_value": entry.data.get(CONF_SIP_TERMINAL)}): _TERMINAL,
+                vol.Optional(CONF_CLIP_DIR, description={"suggested_value": entry.data.get(CONF_CLIP_DIR)}): str,
             }
         )
         return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)

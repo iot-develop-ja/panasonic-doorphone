@@ -10,6 +10,7 @@ import struct
 RTP_HEADER_LEN = 12
 CHALLENGE_LEN = 56
 KEEPALIVE_SSRC = 0x8691A780
+HANDSET_MARK = 0x3  # RTP CC nibble the official app (6.8) sets on keepalives and challenge responses
 ANNEX_B_START = b"\x00\x00\x00\x01"
 
 
@@ -54,9 +55,9 @@ class RtpSender:
         return header + payload
 
 
-def build_keepalive(payload_type: int) -> bytes:
+def build_keepalive(payload_type: int, ssrc: int = KEEPALIVE_SSRC, first_byte: int = 0x40 | HANDSET_MARK) -> bytes:
     """The 12-byte RTP-header-only packet the handset sends to open the media flow."""
-    return struct.pack("!BBHII", 0x41, payload_type & 0x7F, 0, 0, KEEPALIVE_SSRC)
+    return struct.pack("!BBHII", first_byte, payload_type & 0x7F, 0, 0, ssrc)
 
 
 # --- challenge ---------------------------------------------------------------------
@@ -73,7 +74,7 @@ def build_challenge_response(wire_challenge: bytes, auth_a: bytes, auth_b: bytes
         raise ValueError("auth keys must be 8 bytes")
     key = bytes(a ^ b for a, b in zip(auth_a, auth_b))
     head = bytearray(wire_challenge[:16])
-    head[0] = (head[0] & 0xF0) | 0x01
+    head[0] = (head[0] & 0xF0) | HANDSET_MARK
     body = bytes(byte ^ key[i & 7] for i, byte in enumerate(wire_challenge[16:]))
     return bytes(head) + body + b"\x01\x00"
 

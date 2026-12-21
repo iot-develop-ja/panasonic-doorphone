@@ -16,6 +16,7 @@ import argparse
 import asyncio
 import importlib.util
 import itertools
+import json
 import shutil
 import socket
 import sqlite3
@@ -124,7 +125,6 @@ async def run_get_state(viana, args) -> int:
     if answer is None:
         print("no answer within the wait time")
         return 1
-    import json
 
     print(json.dumps(describe_envelope(answer), ensure_ascii=False, indent=1))
     return 0
@@ -137,12 +137,44 @@ async def run_connect(viana, args) -> int:
     local_ip = args.local_ip or local_ip_towards(args.base_ip)
     kick_ids = itertools.count(int(time.time()) & 0xFFFFFFF0)
     seq_nos = itertools.count(1)
+    if args.attr:
+        extra = json.loads(args.attr)
+        original = calls.build_monitor_connect
+
+        def patched(kick_id, base_id_, seq_no, door_no, offer):
+            text = original(kick_id, base_id_, seq_no, door_no, offer)
+            start = text.index('{"request": "connect"')
+            payload_end = text.index('"inHouse": true}', start) + len('"inHouse": true}')
+            body = json.loads(text[start:payload_end])
+            body["attr"].update(extra)
+            return text[:start] + json.dumps(body) + text[payload_end:]
+
+        calls.build_monitor_connect = patched
+        import viana_standalone.monitor as monitor_mod
+
+        monitor_mod.calls.build_monitor_connect = patched
+    registrar = None
+    if args.sip_terminal:
+        sip_mod = importlib.import_module("viana_standalone.sip")
+        registrar = sip_mod.SipRegistrar(args.base_ip, args.sip_terminal, args.sip_mac_file.read_text().strip(), local_ip)
+        await registrar.start()
+        try:
+            await asyncio.wait_for(registrar.registered.wait(), 6)
+            print("SIP registered as the terminal")
+        except asyncio.TimeoutError:
+            print("SIP registration got no 200 OK within 6 s")
+        await asyncio.sleep(1)
     capture = capture_mod.Capture(args.out_dir, datetime.now().strftime("%Y%m%d-%H%M%S"))
     sent_connect = False
     async with aiohttp.ClientSession() as session:
         channel = await open_channel(viana, session, args)
 
         def on_envelope(envelope) -> None:
+            if envelope.json is not None:
+                print("inbound:", json.dumps(describe_value(envelope.json), ensure_ascii=False))
+                door = (envelope.json.get("attr") or {}).get("doorState")
+                if door:
+                    print("doorState:", json.dumps(door, ensure_ascii=False))
             session_obj.handle_kick(envelope)
             if envelope.root == "request" and envelope.kick_id is not None:
                 asyncio.get_running_loop().create_task(channel.send(calls.build_status_ack(envelope.kick_id, base_id)))
@@ -167,18 +199,30 @@ async def run_connect(viana, args) -> int:
             print(f"monitor failed: {err}")
             code = 1
         finally:
-            if session_obj.active:
-                await session_obj.stop()
-            elif sent_connect:
-                await channel.send(calls.build_disconnect(next(kick_ids), base_id, next(seq_nos)))
+            try:
+                if session_obj.active:
+                    await session_obj.stop()
+                elif sent_connect:
+                    await channel.send(calls.build_disconnect(next(kick_ids), base_id, next(seq_nos)))
+            except Exception as err:
+                print(f"disconnect could not be sent: {type(err).__name__}")
             await asyncio.sleep(1)
+            for label, rx in (("video", session_obj.video), ("audio", session_obj.audio)):
+                if rx is not None:
+                    top = sorted(rx.sizes.items(), key=lambda kv: -kv[1])[:5]
+                    print(f"{label} raw datagrams {rx.raw_datagrams}, foreign {rx.foreign_datagrams}, sources {sorted(rx.sources)}, top sizes {top}, udp errors {rx.errors[:3]}")
+            sdp_obj = getattr(session_obj, "last_sdp", None)
+            if sdp_obj is not None:
+                print("base sdp:", [(m.kind, m.port, m.payload_type, m.pairing_id is not None, m.xor_data is not None) for m in sdp_obj.media], sdp_obj.connection_ip)
             if session_obj.video is not None:
                 print(f"video packets {session_obj.video.media_packets}, challenges answered {session_obj.video.challenges}")
             if session_obj.audio is not None:
                 print(f"audio packets {session_obj.audio.media_packets}, challenges answered {session_obj.audio.challenges}")
             capture.close()
             await channel.close()
-    import json
+            if registrar is not None:
+                print(f"SIP notifies answered {registrar.notifies}")
+                registrar.stop()
 
     print(json.dumps(capture.summary(), indent=1))
     return code
@@ -195,6 +239,9 @@ def parse_args(argv=None):
     parser.add_argument("--out-dir", type=Path, default=SECRETS / "captures")
     parser.add_argument("--base-ip", help="base unit LAN address, used to pick the local address for the media sockets")
     parser.add_argument("--local-ip")
+    parser.add_argument("--sip-terminal", help="register this terminal number (e.g. 23) over SIP before the call; needs --sip-mac-file")
+    parser.add_argument("--sip-mac-file", type=Path, default=SECRETS / "sip_mac.txt")
+    parser.add_argument("--attr", help='JSON merged into the connect "attr" (experiments), e.g. {"isSlowSpeedVideoReception": true}')
     parser.add_argument("--door-no", type=int, default=1)
     parser.add_argument("--wait", type=float, default=12.0)
     args = parser.parse_args(argv)

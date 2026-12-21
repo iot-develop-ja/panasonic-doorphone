@@ -4,8 +4,12 @@ CONF_HOST = "host"
 CONF_DEVICE_ID = "device_id"
 CONF_VIANA_SIGNATURE = "viana_signature"
 CONF_REMOVE_VIANA_SIGNATURE = "remove_viana_signature"
+CONF_BASE_VIANA_ID = "base_viana_id"
+CONF_SIP_TERMINAL = "sip_terminal"
+CONF_CLIP_DIR = "clip_dir"
 
 DATA_VIANA = f"{DOMAIN}_viana"
+DATA_MONITOR = f"{DOMAIN}_monitor"
 
 UPDATE_INTERVAL_SECONDS = 30
 SET_ARM_RETRIES = 3

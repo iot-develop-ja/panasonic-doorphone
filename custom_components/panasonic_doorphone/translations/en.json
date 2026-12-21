@@ -7,10 +7,16 @@
         "data": {
           "host": "Base unit IP address",
           "device_id": "Device ID",
-          "viana_signature": "Cloud authentication value (optional)"
+          "viana_signature": "Cloud authentication value (optional)",
+          "base_viana_id": "Base unit cloud ID (optional)",
+          "sip_terminal": "Handset number (21-28, optional)",
+          "clip_dir": "Folder for ring clips (optional)"
         },
         "data_description": {
-          "viana_signature": "Needed for the doorbell. It is a secret. The same registration cannot be used by the official app at the same time."
+          "viana_signature": "Needed for the doorbell. It is a secret. The same registration cannot be used by the official app at the same time.",
+          "base_viana_id": "Needed for the door camera picture. It is the base unit's ID in the cloud.",
+          "sip_terminal": "Needed for the door camera picture. The handset number the base gave to the registered handset.",
+          "clip_dir": "Where the last 5 ring videos and pictures are saved. Default: the media folder, in a folder named doorphone. A mounted network share works too."
         }
       },
       "reconfigure": {
@@ -19,10 +25,16 @@
         "data": {
           "host": "Base unit IP address",
           "viana_signature": "Cloud authentication value (optional)",
-          "remove_viana_signature": "Remove the cloud authentication value (disables the doorbell)"
+          "remove_viana_signature": "Remove the cloud authentication value (disables the doorbell)",
+          "base_viana_id": "Base unit cloud ID (optional)",
+          "sip_terminal": "Handset number (21-28, optional)",
+          "clip_dir": "Folder for ring clips (optional)"
         },
         "data_description": {
-          "viana_signature": "Needed for the doorbell. It is a secret. The same registration cannot be used by the official app at the same time."
+          "viana_signature": "Needed for the doorbell. It is a secret. The same registration cannot be used by the official app at the same time.",
+          "base_viana_id": "Needed for the door camera picture. It is the base unit's ID in the cloud.",
+          "sip_terminal": "Needed for the door camera picture. The handset number the base gave to the registered handset.",
+          "clip_dir": "Where the last 5 ring videos and pictures are saved. Default: the media folder, in a folder named doorphone. A mounted network share works too."
         }
       }
     },
@@ -64,6 +76,11 @@
       },
       "cloud_connected": {
         "name": "Cloud connection"
+      }
+    },
+    "camera": {
+      "door_camera": {
+        "name": "Door camera"
       }
     }
   }
