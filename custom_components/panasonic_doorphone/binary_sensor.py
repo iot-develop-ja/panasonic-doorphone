@@ -21,7 +21,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
 
 class DoorphoneOpeningSensor(CoordinatorEntity[DoorphoneCoordinator], BinarySensorEntity):
-    _attr_has_entity_name = True
+    _attr_has_entity_name = False
     _attr_device_class = BinarySensorDeviceClass.OPENING
 
     def __init__(self, coordinator: DoorphoneCoordinator, entry: ConfigEntry, device_no: int) -> None:
