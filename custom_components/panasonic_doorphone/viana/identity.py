@@ -39,3 +39,12 @@ def decode_kiki(raw: bytes, aes_key: bytes) -> str:
     if not _RECORD.fullmatch(record):
         raise IdentityError("kiki.dat did not decrypt to the expected record (wrong key?)")
     return base64.b64encode(record).decode()
+
+
+def is_valid_signature(value: str) -> bool:
+    """Check the shape of a signatureDeviceId without revealing any part of it."""
+    try:
+        record = base64.b64decode(value.strip().encode(), validate=True)
+    except ValueError:
+        return False
+    return len(record) == RECORD_LEN and _RECORD.fullmatch(record) is not None

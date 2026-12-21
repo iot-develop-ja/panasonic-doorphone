@@ -73,6 +73,31 @@ actions:
 
 警戒(在宅)（`alarm_control_panel.alarm_arm_home`）も使えます。ご自身の自動化やダッシュボードから呼び出してください。
 
+## 呼び鈴（任意）
+
+クラウド認証値を設定すると、Panasonicのクラウドへ接続し続けて、次のエンティティを使えます。
+
+| エンティティ | 種類 | 説明 |
+|---|---|---|
+| `event.panasonic_doorphone_doorbell` | イベント（呼び鈴） | 呼び鈴が鳴ると `ring` を発火します。自動化のトリガーに使えます。 |
+| `binary_sensor.panasonic_doorphone_ringing` | バイナリセンサー | 呼び出し中はオン |
+| `binary_sensor.panasonic_doorphone_cloud_connection` | バイナリセンサー（診断） | クラウド接続が生きているか |
+
+```yaml
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: event.panasonic_doorphone_doorbell
+    options:
+      event_type:
+        - ring
+```
+
+- **値の入手:** 現時点では、この連携から子機を登録することができません。登録済みの子機（例: Androidの公式アプリ）から値を取り出します。`tools/viana_export_signature.py` が、アプリのデータのコピーから値を権限を絞ったファイルに書き出します。正式な登録機能は開発中です。
+- **値は秘密です。** 持っている人は、その子機の登録を使えてしまいます。公開しないでください。
+- **1つの登録は1つのクライアントだけ。** 同じ子機の登録を、公式アプリとHAで同時に使えません。アプリは閉じたままにしてください。
+- 設定は 統合のページ → 再設定 → 「クラウド認証値」。空のままなら呼び鈴は無効です。
+
 ## 注意
 
 - 親機は自己署名の証明書チェーンを使うため、入力したIPアドレスへの接続では証明書の検証を行いません。

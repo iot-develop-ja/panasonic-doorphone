@@ -3,20 +3,38 @@
     "step": {
       "user": {
         "title": "Panasonic ドアホン",
-        "description": "ドアホン親機のIPアドレスと、親機に登録済みのWi-Fi子機のデバイスIDを入力してください。",
+        "description": "ドアホン親機のIPアドレスと、親機に登録済みのWi-Fi子機のデバイスIDを入力してください。クラウド認証値は呼び鈴を使う場合だけ必要で、省略できます。",
         "data": {
           "host": "親機のIPアドレス",
-          "device_id": "デバイスID"
+          "device_id": "デバイスID",
+          "viana_signature": "クラウド認証値（任意）"
+        },
+        "data_description": {
+          "viana_signature": "呼び鈴に必要です。秘密の値です。同じ登録を公式アプリと同時に使うことはできません。"
+        }
+      },
+      "reconfigure": {
+        "title": "Panasonic ドアホンの再設定",
+        "description": "親機のIPアドレスの変更や、呼び鈴用のクラウド認証値の設定ができます。認証値を空にすると、今の値のままになります。",
+        "data": {
+          "host": "親機のIPアドレス",
+          "viana_signature": "クラウド認証値（任意）",
+          "remove_viana_signature": "クラウド認証値を削除する（呼び鈴が無効になります）"
+        },
+        "data_description": {
+          "viana_signature": "呼び鈴に必要です。秘密の値です。同じ登録を公式アプリと同時に使うことはできません。"
         }
       }
     },
     "error": {
       "cannot_connect": "親機に接続できません。IPアドレスと、Home Assistantが同じネットワークにあるか確認してください。",
       "invalid_auth": "親機がリクエストを拒否しました。デバイスIDを確認してください。",
-      "unknown": "予期しないエラーが発生しました。"
+      "unknown": "予期しないエラーが発生しました。",
+      "invalid_viana_signature": "クラウド認証値の形式が正しくありません。"
     },
     "abort": {
-      "already_configured": "このデバイスはすでに設定されています。"
+      "already_configured": "このデバイスはすでに設定されています。",
+      "reconfigure_successful": "設定を更新しました。"
     }
   },
   "entity": {
@@ -26,6 +44,26 @@
       },
       "last_sensor_link_lost": {
         "name": "最後のセンサー通信切れ"
+      }
+    },
+    "event": {
+      "doorbell": {
+        "name": "呼び鈴",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "ring": "呼び出し"
+            }
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "ringing": {
+        "name": "呼び出し中"
+      },
+      "cloud_connected": {
+        "name": "クラウド接続"
       }
     }
   }
