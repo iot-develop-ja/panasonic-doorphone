@@ -123,7 +123,11 @@ class MonitorSession:
                 raise MonitorError(f"the base answer has no {section.kind} keys")
             assert receiver is not None
             receiver.configure(
-                (sdp.connection_ip, section.port), section.xor_data, section.xor_auth_a, section.xor_auth_b
+                (sdp.connection_ip, section.port),
+                section.xor_data,
+                section.xor_auth_a,
+                section.xor_auth_b,
+                section.pairing_id if section.pairing_id is not None else media.KEEPALIVE_SSRC,
             )
 
     async def stop(self) -> None:

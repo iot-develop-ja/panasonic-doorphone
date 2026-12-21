@@ -153,6 +153,17 @@ async def run_connect(viana, args) -> int:
         import viana_standalone.monitor as monitor_mod
 
         monitor_mod.calls.build_monitor_connect = patched
+    registrar = None
+    if args.sip_terminal:
+        sip_mod = importlib.import_module("viana_standalone.sip")
+        registrar = sip_mod.SipRegistrar(args.base_ip, args.sip_terminal, args.sip_mac_file.read_text().strip(), local_ip)
+        await registrar.start()
+        try:
+            await asyncio.wait_for(registrar.registered.wait(), 6)
+            print("SIP registered as the terminal")
+        except asyncio.TimeoutError:
+            print("SIP registration got no 200 OK within 6 s")
+        await asyncio.sleep(1)
     capture = capture_mod.Capture(args.out_dir, datetime.now().strftime("%Y%m%d-%H%M%S"))
     sent_connect = False
     async with aiohttp.ClientSession() as session:
@@ -209,6 +220,9 @@ async def run_connect(viana, args) -> int:
                 print(f"audio packets {session_obj.audio.media_packets}, challenges answered {session_obj.audio.challenges}")
             capture.close()
             await channel.close()
+            if registrar is not None:
+                print(f"SIP notifies answered {registrar.notifies}")
+                registrar.stop()
 
     print(json.dumps(capture.summary(), indent=1))
     return code
@@ -225,6 +239,8 @@ def parse_args(argv=None):
     parser.add_argument("--out-dir", type=Path, default=SECRETS / "captures")
     parser.add_argument("--base-ip", help="base unit LAN address, used to pick the local address for the media sockets")
     parser.add_argument("--local-ip")
+    parser.add_argument("--sip-terminal", help="register this terminal number (e.g. 23) over SIP before the call; needs --sip-mac-file")
+    parser.add_argument("--sip-mac-file", type=Path, default=SECRETS / "sip_mac.txt")
     parser.add_argument("--attr", help='JSON merged into the connect "attr" (experiments), e.g. {"isSlowSpeedVideoReception": true}')
     parser.add_argument("--door-no", type=int, default=1)
     parser.add_argument("--wait", type=float, default=12.0)

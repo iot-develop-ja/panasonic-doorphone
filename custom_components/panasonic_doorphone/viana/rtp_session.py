@@ -28,6 +28,7 @@ class MediaReceiver(asyncio.DatagramProtocol):
         self._auth: tuple[bytes, bytes] | None = None
         self._keepalive_handle: asyncio.TimerHandle | None = None
         self._sender: media.RtpSender | None = None
+        self._keepalive = media.build_keepalive(payload_type)
         self.keepalive_interval = KEEPALIVE_INTERVAL
         self.media_packets = 0
         self.challenges = 0
@@ -83,6 +84,7 @@ class MediaReceiver(asyncio.DatagramProtocol):
         self._xor_data = xor_data
         self._auth = (auth_a, auth_b)
         self._sender = media.RtpSender(self.payload_type, ssrc)
+        self._keepalive = media.build_keepalive(self.payload_type, ssrc)
         self._send_keepalive()
 
     def close(self) -> None:
@@ -106,7 +108,7 @@ class MediaReceiver(asyncio.DatagramProtocol):
         return True
 
     def _send_keepalive(self) -> None:
-        self._send(media.build_keepalive(self.payload_type))
+        self._send(self._keepalive)
         if self._transport is not None:
             loop = asyncio.get_running_loop()
             self._keepalive_handle = loop.call_later(self.keepalive_interval, self._send_keepalive)
