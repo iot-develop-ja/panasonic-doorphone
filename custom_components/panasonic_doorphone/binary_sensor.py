@@ -2,14 +2,17 @@ from __future__ import annotations
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DEVICE_KIND_WINDOW_SENSOR, DOMAIN
+from .alarm_control_panel import device_info
+from .const import DATA_VIANA, DEVICE_KIND_WINDOW_SENSOR, DOMAIN
 from .coordinator import DoorphoneCoordinator
+from .manager import VianaManager
 
 
 def _sensor_identifier(entry: ConfigEntry, device_no: int) -> tuple[str, str]:
@@ -23,6 +26,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         for device_no, sensor in coordinator.data["sensors"].items()
         if sensor["deviceKind"] == DEVICE_KIND_WINDOW_SENSOR
     )
+
+    manager: VianaManager | None = hass.data.get(DATA_VIANA, {}).get(entry.entry_id)
+    if manager is not None:
+        async_add_entities([DoorphoneRingingSensor(manager, entry), DoorphoneCloudSensor(manager, entry)])
 
     @callback
     def _sync_device_names() -> None:
@@ -64,3 +71,44 @@ class DoorphoneOpeningSensor(CoordinatorEntity[DoorphoneCoordinator], BinarySens
     def is_on(self) -> bool | None:
         sensor = self.coordinator.data["sensors"].get(self._device_no)
         return None if sensor is None else sensor["deviceStatus"] == 1
+
+
+class _ManagerSensor(BinarySensorEntity):
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, manager: VianaManager, entry: ConfigEntry, key: str) -> None:
+        self._manager = manager
+        self._attr_unique_id = f"{entry.entry_id}_{key}"
+        self._attr_device_info = device_info(entry)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self._manager.async_subscribe(self._handle))
+
+    @callback
+    def _handle(self, kind: str) -> None:
+        self.async_write_ha_state()
+
+
+class DoorphoneRingingSensor(_ManagerSensor):
+    _attr_translation_key = "ringing"
+
+    def __init__(self, manager: VianaManager, entry: ConfigEntry) -> None:
+        super().__init__(manager, entry, "ringing")
+
+    @property
+    def is_on(self) -> bool:
+        return self._manager.ringing
+
+
+class DoorphoneCloudSensor(_ManagerSensor):
+    _attr_translation_key = "cloud_connected"
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, manager: VianaManager, entry: ConfigEntry) -> None:
+        super().__init__(manager, entry, "cloud_connected")
+
+    @property
+    def is_on(self) -> bool:
+        return self._manager.connected

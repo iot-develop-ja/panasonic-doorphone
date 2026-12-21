@@ -35,6 +35,7 @@ class RingEvent:
 
 Handler = Callable[[KickEnvelope], Awaitable[None] | None]
 RingHandler = Callable[[RingEvent], Awaitable[None] | None]
+ConnectionHandler = Callable[[bool], Awaitable[None] | None]
 
 
 async def get_kick_url(
@@ -73,6 +74,7 @@ class VianaListener:
         elb_url: str = ELB_URL,
         on_notice: Handler | None = None,
         on_ring: RingHandler | None = None,
+        on_connection: ConnectionHandler | None = None,
         heartbeat: float = 25.0,
     ) -> None:
         self._session = session
@@ -81,6 +83,7 @@ class VianaListener:
         self._elb_url = elb_url
         self._on_notice = on_notice
         self._on_ring = on_ring
+        self._on_connection = on_connection
         self._heartbeat = heartbeat
         self._last_ring: bool | None = None
         self.connected = asyncio.Event()
@@ -105,7 +108,9 @@ class VianaListener:
             raise VianaError(f"WebSocket connect failed: {err}") from err
         try:
             await ws.send_str(build_auth(self._sig))
+            self._last_ring = None
             self.connected.set()
+            await self._call(self._on_connection, True)
             try:
                 async with asyncio.timeout(duration):
                     async for msg in ws:
@@ -120,6 +125,7 @@ class VianaListener:
         finally:
             self.connected.clear()
             await ws.close()
+            await self._call(self._on_connection, False)
 
     async def _handle(self, text: str) -> None:
         try:
