@@ -18,5 +18,15 @@
     "abort": {
       "already_configured": "このデバイスはすでに設定されています。"
     }
+  },
+  "entity": {
+    "sensor": {
+      "last_sensor_alert": {
+        "name": "最後のセンサー検知"
+      },
+      "last_sensor_link_lost": {
+        "name": "最後のセンサー通信切れ"
+      }
+    }
   }
 }

@@ -15,6 +15,8 @@ Panasonic「ドアホンコネクト」対応の親機をHome Assistantから使
 |---|---|---|
 | `alarm_control_panel.panasonic_doorphone` | アラームコントロールパネル | 警戒モード。コード入力は不要 |
 | `binary_sensor.<センサー名>` | バイナリセンサー（開閉） | 登録済みの窓・ドアセンサーごとに1つ |
+| `sensor.panasonic_doorphone_last_sensor_alert` | センサー（時刻・診断） | 窓・ドアセンサーが最後に警戒検知した時刻 |
+| `sensor.panasonic_doorphone_last_sensor_link_lost` | センサー（時刻・診断） | センサーが親機との通信を最後に失った時刻 |
 
 ## 必要なもの
 

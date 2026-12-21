@@ -17,6 +17,8 @@ Unofficial Home Assistant integration for Panasonic Doorphone Connect compatible
 |---|---|---|
 | `alarm_control_panel.panasonic_doorphone` | Alarm control panel | Arm mode. No code required. |
 | `binary_sensor.<sensor name>` | Binary sensor (opening) | One per registered window/door sensor |
+| `sensor.panasonic_doorphone_last_sensor_alert` | Sensor (timestamp, diagnostic) | Last time a window/door sensor triggered an alert |
+| `sensor.panasonic_doorphone_last_sensor_link_lost` | Sensor (timestamp, diagnostic) | Last time a sensor lost its link to the base unit |
 
 ## Requirements
 
