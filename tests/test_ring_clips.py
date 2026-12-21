@@ -128,3 +128,15 @@ def test_is_door_ring_tells_the_door_from_a_sensor_camera():
     assert not is_door_ring(notice("door", False))
     assert not is_door_ring(notice("nwcam", False))
     assert not is_door_ring(KickEnvelope(root="notice", command="kick", params={}))
+
+
+async def test_default_clip_dir_uses_the_local_media_dir(hass):
+    from pathlib import Path
+
+    from custom_components.panasonic_doorphone import default_clip_dir
+
+    hass.config.media_dirs = {"local": "/media"}
+    assert default_clip_dir(hass, None) == Path("/media/doorphone")
+    assert default_clip_dir(hass, "/mnt/share/doorphone") == Path("/mnt/share/doorphone")
+    hass.config.media_dirs = {}
+    assert default_clip_dir(hass, None) == Path(hass.config.path("media")) / "doorphone"
