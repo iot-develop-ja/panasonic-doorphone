@@ -1,3 +1,4 @@
+from . import calls
 from .channel import KickChannel
 from .client import RingEvent, VianaError, VianaListener, get_kick_url
 from .identity import IdentityError, decode_kiki, is_valid_signature
@@ -6,6 +7,7 @@ from .monitor import MonitorError, MonitorSession
 from .tls import build_ssl_context
 
 __all__ = [
+    "calls",
     "IdentityError",
     "KickChannel",
     "KickEnvelope",

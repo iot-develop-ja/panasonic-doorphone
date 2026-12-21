@@ -32,6 +32,8 @@ class VianaManager:
         self.ringing = False
         self.connected = False
         self._had_connection = False
+        self._listener: VianaListener | None = None
+        self._pending_handlers: list = []
 
     @property
     def signal(self) -> str:
@@ -39,6 +41,25 @@ class VianaManager:
 
     def async_subscribe(self, callback) -> callable:
         return async_dispatcher_connect(self._hass, self.signal, callback)
+
+    async def async_send(self, text: str) -> None:
+        if self._listener is None:
+            raise VianaError("the doorbell channel is not running")
+        await self._listener.send(text)
+
+    def add_notice_handler(self, handler) -> callable:
+        """Receive every inbound kick envelope; used by the monitor calls."""
+        self._pending_handlers.append(handler)
+
+        def remove() -> None:
+            if handler in self._pending_handlers:
+                self._pending_handlers.remove(handler)
+
+        return remove
+
+    def _on_notice(self, envelope) -> None:
+        for handler in list(self._pending_handlers):
+            handler(envelope)
 
     def async_start(self) -> None:
         self._task = self._entry.async_create_background_task(self._hass, self._run(), f"{DOMAIN} kick channel")
@@ -71,8 +92,10 @@ class VianaManager:
             self._signature,
             ssl_context=ssl_context,
             on_ring=self._on_ring,
+            on_notice=self._on_notice,
             on_connection=self._on_connection,
         )
+        self._listener = listener
         backoff = BACKOFF_START
         while True:
             self._had_connection = False
