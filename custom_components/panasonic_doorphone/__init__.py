@@ -23,6 +23,13 @@ from .coordinator import DoorphoneCoordinator
 from .manager import VianaManager
 from .stream import MonitorService
 
+def default_clip_dir(hass: HomeAssistant, configured: str | None) -> Path:
+    if configured:
+        return Path(configured)
+    media = hass.config.media_dirs.get("local") or hass.config.path("media")
+    return Path(media) / "doorphone"
+
+
 PLATFORMS = ["alarm_control_panel", "binary_sensor", "camera", "event", "sensor"]
 
 
@@ -53,7 +60,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data[CONF_BASE_VIANA_ID],
             str(entry.data[CONF_SIP_TERMINAL]),
             entry.data[CONF_DEVICE_ID].split("@", 1)[0],
-            clip_dir=Path(entry.data.get(CONF_CLIP_DIR) or hass.config.path("media", "doorphone")),
+            clip_dir=default_clip_dir(hass, entry.data.get(CONF_CLIP_DIR)),
         )
         hass.data.setdefault(DATA_MONITOR, {})[entry.entry_id] = service
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

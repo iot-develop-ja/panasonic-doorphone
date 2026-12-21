@@ -95,13 +95,14 @@ class MonitorService:
         self._recorder.handle_kick(envelope)
 
     async def _on_clip(self, nals: list[bytes]) -> None:
+        _LOGGER.info("Ring video received: %d NAL units", len(nals))
         stem = datetime.now().strftime("ring-%Y%m%d-%H%M%S")
         mp4, jpeg = await self._hass.async_add_executor_job(save_clip, nals, self._clip_dir, stem, KEEP_CLIPS)
         if jpeg is not None:
             self.last_image = jpeg
         self.last_clip = mp4
         self._manager.publish("clip")
-        _LOGGER.debug("Saved a ring clip (%d NAL units)", len(nals))
+        _LOGGER.info("Saved a ring clip to %s (%d NAL units, clip %s)", self._clip_dir, len(nals), "ok" if mp4 else "failed")
 
     async def async_snapshot(self) -> bytes | None:
         """A JPEG from the door camera, or None when it is busy, offline or not ready."""
