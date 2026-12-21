@@ -55,7 +55,11 @@ async def run(args) -> int:
             shape = {"root": envelope.root, "command": envelope.command, "params": sorted(envelope.params)}
             if envelope.json:
                 shape["json_request"] = envelope.json.get("request") or envelope.json.get("response")
-            print("inbound:", json.dumps(shape))
+            if envelope.json and envelope.json.get("request") == "notifyState":
+                calls_ = (envelope.json.get("attr") or {}).get("callStateArray")
+                if isinstance(calls_, list):
+                    shape["call_state"] = [c.get("mainCall") for c in calls_ if isinstance(c, dict)][:3]
+            print(f"{datetime.now():%H:%M:%S} inbound:", json.dumps(shape))
             if recorder.handle_kick(envelope):
                 print("video offer received; recording")
                 if envelope.kick_id is not None:
@@ -63,10 +67,21 @@ async def run(args) -> int:
 
         channel.add_handler(on_envelope)
         print(f"waiting up to {args.wait:.0f}s for the doorbell")
+
+        async def progress() -> None:
+            last = -1
+            while True:
+                await asyncio.sleep(1)
+                if recorder.video is not None and recorder.video.media_packets != last:
+                    last = recorder.video.media_packets
+                    print(f"{datetime.now():%H:%M:%S} video packets {last}")
+
+        progress_task = asyncio.get_running_loop().create_task(progress())
         try:
             await asyncio.wait_for(done.wait(), args.wait)
         except asyncio.TimeoutError:
             print("no ring video within the wait time")
+        progress_task.cancel()
         await recorder.stop()
         if recorder.video is not None:
             print(f"video packets {recorder.video.media_packets}, challenges answered {recorder.video.challenges}, raw datagrams {recorder.video.raw_datagrams}")

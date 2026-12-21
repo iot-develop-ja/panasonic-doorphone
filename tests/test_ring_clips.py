@@ -69,3 +69,49 @@ def test_save_clip_writes_mp4_and_jpeg_and_keeps_the_newest(tmp_path):
 def test_save_clip_with_garbage_makes_no_mp4(tmp_path):
     mp4, jpeg = clips.save_clip([b"\x00\x00\x00\x01\x09\x10"], tmp_path, "x", keep=5)
     assert mp4 is None and jpeg is None
+
+
+class FakeManager:
+    connected = True
+
+    def __init__(self):
+        self.handlers, self.sent, self.published = [], [], []
+
+    def add_notice_handler(self, handler):
+        self.handlers.append(handler)
+        return lambda: self.handlers.remove(handler)
+
+    async def async_send(self, text):
+        self.sent.append(text)
+
+    def publish(self, kind):
+        self.published.append(kind)
+
+
+async def test_service_saves_a_ring_clip_and_publishes_it(hass, tmp_path):
+    from pathlib import Path
+
+    from custom_components.panasonic_doorphone.stream import MonitorService
+
+    manager = FakeManager()
+    service = MonitorService(hass, manager, "192.0.2.1", "1" * 16, "23", "aabbccddeeff", clip_dir=Path(tmp_path))
+    await service._on_clip(h264_nals())
+    assert service.last_image[:2] == b"\xff\xd8"
+    assert service.last_clip is not None and service.last_clip.exists()
+    assert manager.published == ["clip"]
+
+
+async def test_service_acks_and_records_a_ring_offer(hass, tmp_path):
+    from pathlib import Path
+
+    from custom_components.panasonic_doorphone.stream import MonitorService
+
+    manager = FakeManager()
+    service = MonitorService(hass, manager, "192.0.2.1", "1" * 16, "23", "aabbccddeeff", clip_dir=Path(tmp_path))
+    started = []
+    service._recorder.handle_kick = lambda envelope: started.append(envelope) or True
+    service._on_notice(KickEnvelope(root="notice", command="kick", kick_id=0xAB, params={"SDP": "x"}))
+    await hass.async_block_till_done()
+    assert len(started) == 1 and len(manager.sent) == 1
+    service._on_notice(KickEnvelope(root="notice", command="kick", params={"SDP": "x"}))
+    assert len(manager.sent) == 1

@@ -12,6 +12,7 @@ from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, Tex
 from .api import DoorphoneApi, DoorphoneConnectionError, DoorphoneError
 from .const import (
     CONF_BASE_VIANA_ID,
+    CONF_CLIP_DIR,
     CONF_DEVICE_ID,
     CONF_HOST,
     CONF_REMOVE_VIANA_SIGNATURE,
@@ -33,6 +34,8 @@ def _camera_data(user_input: dict[str, Any]) -> dict[str, Any]:
         data[CONF_BASE_VIANA_ID] = base_id
     if user_input.get(CONF_SIP_TERMINAL):
         data[CONF_SIP_TERMINAL] = int(user_input[CONF_SIP_TERMINAL])
+    if clip_dir := (user_input.get(CONF_CLIP_DIR) or "").strip():
+        data[CONF_CLIP_DIR] = clip_dir
     return data
 
 
@@ -79,6 +82,7 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_VIANA_SIGNATURE): _SIGNATURE_SELECTOR,
                 vol.Optional(CONF_BASE_VIANA_ID): str,
                 vol.Optional(CONF_SIP_TERMINAL): _TERMINAL,
+                vol.Optional(CONF_CLIP_DIR): str,
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
@@ -101,6 +105,7 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data.pop(CONF_VIANA_SIGNATURE, None)
                 data.pop(CONF_BASE_VIANA_ID, None)
                 data.pop(CONF_SIP_TERMINAL, None)
+                data.pop(CONF_CLIP_DIR, None)
                 data.update(_camera_data(user_input))
                 return self.async_update_reload_and_abort(entry, data=data)
 
@@ -111,6 +116,7 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_REMOVE_VIANA_SIGNATURE, default=False): bool,
                 vol.Optional(CONF_BASE_VIANA_ID, description={"suggested_value": entry.data.get(CONF_BASE_VIANA_ID)}): str,
                 vol.Optional(CONF_SIP_TERMINAL, description={"suggested_value": entry.data.get(CONF_SIP_TERMINAL)}): _TERMINAL,
+                vol.Optional(CONF_CLIP_DIR, description={"suggested_value": entry.data.get(CONF_CLIP_DIR)}): str,
             }
         )
         return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)

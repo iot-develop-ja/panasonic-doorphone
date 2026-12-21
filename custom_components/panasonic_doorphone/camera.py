@@ -43,8 +43,10 @@ class DoorphoneCamera(Camera):
 
     @callback
     def _handle(self, kind: str) -> None:
-        if kind == "ring":
-            self.hass.async_create_task(self._refresh())
+        if kind == "clip" and self._service.last_image is not None:
+            self._image = self._service.last_image
+            self._taken = time.monotonic()
+            self.async_write_ha_state()
         elif kind == "connection":
             self.async_write_ha_state()
 

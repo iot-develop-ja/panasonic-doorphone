@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -8,6 +10,7 @@ from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from .api import DoorphoneApi
 from .const import (
     CONF_BASE_VIANA_ID,
+    CONF_CLIP_DIR,
     CONF_DEVICE_ID,
     CONF_HOST,
     CONF_SIP_TERMINAL,
@@ -50,6 +53,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data[CONF_BASE_VIANA_ID],
             str(entry.data[CONF_SIP_TERMINAL]),
             entry.data[CONF_DEVICE_ID].split("@", 1)[0],
+            clip_dir=Path(entry.data.get(CONF_CLIP_DIR) or hass.config.path("media", "doorphone")),
         )
         hass.data.setdefault(DATA_MONITOR, {})[entry.entry_id] = service
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -63,7 +67,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     service = hass.data.get(DATA_MONITOR, {}).pop(entry.entry_id, None)
     if service is not None:
-        service.async_stop()
+        await service.async_stop()
     manager = hass.data.get(DATA_VIANA, {}).pop(entry.entry_id, None)
     if manager is not None:
         await manager.async_stop()

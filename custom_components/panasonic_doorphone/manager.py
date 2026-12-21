@@ -70,6 +70,9 @@ class VianaManager:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
 
+    def publish(self, kind: str) -> None:
+        self._publish(kind)
+
     def _publish(self, kind: str) -> None:
         async_dispatcher_send(self._hass, self.signal, kind)
 

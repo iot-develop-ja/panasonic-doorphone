@@ -11,11 +11,14 @@ import itertools
 import logging
 import os
 import socket
+from datetime import datetime
+from pathlib import Path
 
 from homeassistant.core import HomeAssistant
 
 from .manager import VianaManager
-from .viana.clips import first_frame_jpeg
+from .viana.clips import first_frame_jpeg, save_clip
+from .viana.ring import RingRecorder
 from .viana import MonitorError, MonitorSession, VianaError, calls
 from .viana.sip import SipRegistrar
 
@@ -24,6 +27,7 @@ _LOGGER = logging.getLogger(__name__)
 SNAPSHOT_TIMEOUT = 12.0
 SIP_WAIT = 6.0
 NAL_IDR = 5
+KEEP_CLIPS = 5
 
 
 def local_ip_towards(host: str) -> str:
@@ -45,6 +49,7 @@ class MonitorService:
         base_viana_id: str,
         terminal: str,
         mac: str,
+        clip_dir: Path | None = None,
         door_no: int = 1,
     ) -> None:
         self._hass = hass
@@ -59,6 +64,11 @@ class MonitorService:
         self._local_ip: str | None = None
         self._kick_ids = itertools.count(int.from_bytes(os.urandom(3), "big") << 4)
         self._seq_nos = itertools.count(1)
+        self._clip_dir = clip_dir
+        self._recorder = RingRecorder(self._on_clip)
+        self._remove_handler = None
+        self.last_image: bytes | None = None
+        self.last_clip: Path | None = None
 
     @property
     def ready(self) -> bool:
@@ -68,11 +78,31 @@ class MonitorService:
         self._local_ip = await self._hass.async_add_executor_job(local_ip_towards, self._base_ip)
         self._registrar = SipRegistrar(self._base_ip, self._terminal, self._mac, self._local_ip)
         await self._registrar.start()
+        self._remove_handler = self._manager.add_notice_handler(self._on_notice)
 
-    def async_stop(self) -> None:
+    async def async_stop(self) -> None:
+        if self._remove_handler is not None:
+            self._remove_handler()
+            self._remove_handler = None
+        await self._recorder.stop()
         if self._registrar is not None:
             self._registrar.stop()
             self._registrar = None
+
+    def _on_notice(self, envelope) -> None:
+        if self._lock.locked() or self._clip_dir is None:
+            return
+        if self._recorder.handle_kick(envelope) and envelope.kick_id is not None:
+            self._hass.async_create_task(self._manager.async_send(calls.build_status_ack(envelope.kick_id, self._base_id)))
+
+    async def _on_clip(self, nals: list[bytes]) -> None:
+        stem = datetime.now().strftime("ring-%Y%m%d-%H%M%S")
+        mp4, jpeg = await self._hass.async_add_executor_job(save_clip, nals, self._clip_dir, stem, KEEP_CLIPS)
+        if jpeg is not None:
+            self.last_image = jpeg
+        self.last_clip = mp4
+        self._manager.publish("clip")
+        _LOGGER.debug("Saved a ring clip (%d NAL units)", len(nals))
 
     async def async_snapshot(self) -> bytes | None:
         """A JPEG from the door camera, or None when it is busy, offline or not ready."""
