@@ -1,0 +1,11 @@
+{
+  "domain": "panasonic_doorphone",
+  "name": "Panasonic Doorphone",
+  "codeowners": ["@iot-develop-ja"],
+  "config_flow": true,
+  "documentation": "https://github.com/iot-develop-ja/panasonic-doorphone",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/iot-develop-ja/panasonic-doorphone/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

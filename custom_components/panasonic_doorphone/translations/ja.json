@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Panasonic ドアホン",
+        "description": "ドアホン親機のIPアドレスと、親機に登録済みのWi-Fi子機のデバイスIDを入力してください。",
+        "data": {
+          "host": "親機のIPアドレス",
+          "device_id": "デバイスID"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "親機に接続できません。IPアドレスと、Home Assistantが同じネットワークにあるか確認してください。",
+      "invalid_auth": "親機がリクエストを拒否しました。デバイスIDを確認してください。",
+      "unknown": "予期しないエラーが発生しました。"
+    },
+    "abort": {
+      "already_configured": "このデバイスはすでに設定されています。"
+    }
+  }
+}

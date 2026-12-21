@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Panasonic Doorphone",
+        "description": "Enter the IP address of the indoor base unit and the device ID of a Wi-Fi handset already registered to it.",
+        "data": {
+          "host": "Base unit IP address",
+          "device_id": "Device ID"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the base unit. Check the IP address and that Home Assistant is on the same network.",
+      "invalid_auth": "The base unit rejected the request. Check the device ID.",
+      "unknown": "An unexpected error occurred."
+    },
+    "abort": {
+      "already_configured": "This device is already configured."
+    }
+  }
+}
