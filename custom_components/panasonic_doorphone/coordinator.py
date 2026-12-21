@@ -30,7 +30,11 @@ class DoorphoneCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             sensors = await self.api.get_sensors()
         except DoorphoneError as err:
             raise UpdateFailed(str(err)) from err
+        home = info["data201"]
         return {
-            "arm_mode": info["data201"]["armMode"],
+            "arm_mode": home["armMode"],
+            "is_recording": home.get("isRecording"),
+            "sd_alert": home.get("sdAlert", {}),
+            "sensor_times": home.get("sensor", {}),
             "sensors": {s["deviceNo"]: s for s in sensors},
         }

@@ -8,7 +8,7 @@ from .api import DoorphoneApi
 from .const import CONF_DEVICE_ID, CONF_HOST, DOMAIN
 from .coordinator import DoorphoneCoordinator
 
-PLATFORMS = ["alarm_control_panel", "binary_sensor"]
+PLATFORMS = ["alarm_control_panel", "binary_sensor", "sensor"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
