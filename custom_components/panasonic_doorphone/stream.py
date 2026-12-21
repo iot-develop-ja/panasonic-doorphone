@@ -11,11 +11,11 @@ import itertools
 import logging
 import os
 import socket
-from fractions import Fraction
 
 from homeassistant.core import HomeAssistant
 
 from .manager import VianaManager
+from .viana.clips import first_frame_jpeg
 from .viana import MonitorError, MonitorSession, VianaError, calls
 from .viana.sip import SipRegistrar
 
@@ -33,24 +33,7 @@ def local_ip_towards(host: str) -> str:
 
 
 def decode_jpeg(nals: list[bytes]) -> bytes | None:
-    """First decodable frame of an Annex B H.264 stream as JPEG."""
-    import av
-
-    codec = av.CodecContext.create("h264", "r")
-    try:
-        packets = [*codec.parse(b"".join(nals)), *codec.parse(None)]
-        frames = [frame for packet in packets for frame in codec.decode(packet)] + list(codec.decode(None))
-    except av.error.FFmpegError:
-        return None
-    if not frames:
-        return None
-    frame = frames[0]
-    encoder = av.CodecContext.create("mjpeg", "w")
-    encoder.width, encoder.height = frame.width, frame.height
-    encoder.pix_fmt = "yuvj420p"
-    encoder.time_base = Fraction(1, 25)
-    out = encoder.encode(frame.reformat(format="yuvj420p")) + encoder.encode(None)
-    return b"".join(bytes(p) for p in out) or None
+    return first_frame_jpeg(nals)
 
 
 class MonitorService:
