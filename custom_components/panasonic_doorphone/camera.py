@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .alarm_control_panel import device_info
-from .const import DATA_MONITOR, DATA_VIANA
+from .const import CONF_SENSOR_CAMERA, DATA_MONITOR, DATA_VIANA
 from .manager import VianaManager
 from .stream import MonitorService
 
@@ -19,21 +19,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     service: MonitorService | None = hass.data.get(DATA_MONITOR, {}).get(entry.entry_id)
     manager: VianaManager | None = hass.data.get(DATA_VIANA, {}).get(entry.entry_id)
     if service is not None and manager is not None:
-        async_add_entities([DoorphoneCamera(service, manager, entry)])
+        cameras = [DoorphoneCamera(service, manager, entry, "door", 1, "door_camera")]
+        if entry.data.get(CONF_SENSOR_CAMERA):
+            cameras.append(DoorphoneCamera(service, manager, entry, "nwcam", 1, "sensor_camera"))
+        async_add_entities(cameras)
 
 
 class DoorphoneCamera(Camera):
     """Still image from the door camera. The camera is only used while an image is fetched."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = "door_camera"
     _attr_should_poll = False
 
-    def __init__(self, service: MonitorService, manager: VianaManager, entry: ConfigEntry) -> None:
+    def __init__(
+        self, service: MonitorService, manager: VianaManager, entry: ConfigEntry, device_name: str, device_no: int, key: str
+    ) -> None:
         super().__init__()
         self._service = service
         self._manager = manager
-        self._attr_unique_id = f"{entry.entry_id}_door_camera"
+        self._device_name = device_name
+        self._device_no = device_no
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_device_info = device_info(entry)
         self._image: bytes | None = None
         self._taken = 0.0
@@ -43,7 +50,7 @@ class DoorphoneCamera(Camera):
 
     @callback
     def _handle(self, kind: str) -> None:
-        if kind == "clip" and self._service.last_image is not None:
+        if kind == "clip" and self._device_name == "door" and self._service.last_image is not None:
             self._image = self._service.last_image
             self._taken = time.monotonic()
             self.async_write_ha_state()
@@ -55,7 +62,7 @@ class DoorphoneCamera(Camera):
         return self._manager.connected
 
     async def _refresh(self) -> None:
-        image = await self._service.async_snapshot()
+        image = await self._service.async_snapshot(self._device_name, self._device_no)
         if image is not None:
             self._image = image
             self._taken = time.monotonic()

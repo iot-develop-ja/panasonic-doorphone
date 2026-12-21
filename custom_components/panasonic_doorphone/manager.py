@@ -9,7 +9,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 
 from .const import DOMAIN
-from .viana import RingEvent, VianaError, VianaListener, build_ssl_context
+from .viana import RingEvent, VianaError, VianaListener, active_calls, build_ssl_context
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,6 +30,7 @@ class VianaManager:
         self._signature = signature
         self._task: asyncio.Task | None = None
         self.ringing = False
+        self.motion: set[tuple[str, int]] = set()
         self.connected = False
         self._had_connection = False
         self._listener: VianaListener | None = None
@@ -58,6 +59,10 @@ class VianaManager:
         return remove
 
     def _on_notice(self, envelope) -> None:
+        calls = active_calls(envelope)
+        if calls is not None and calls != self.motion:
+            self.motion = calls
+            self._publish("motion")
         for handler in list(self._pending_handlers):
             handler(envelope)
 
@@ -82,6 +87,7 @@ class VianaManager:
             self.connected = connected
             if not connected:
                 self.ringing = False
+                self.motion = set()
             self._publish("connection")
 
     def _on_ring(self, event: RingEvent) -> None:

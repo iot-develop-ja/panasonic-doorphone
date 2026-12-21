@@ -16,6 +16,7 @@ from .const import (
     CONF_DEVICE_ID,
     CONF_HOST,
     CONF_REMOVE_VIANA_SIGNATURE,
+    CONF_SENSOR_CAMERA,
     CONF_SIP_TERMINAL,
     CONF_VIANA_SIGNATURE,
     DOMAIN,
@@ -36,6 +37,8 @@ def _camera_data(user_input: dict[str, Any]) -> dict[str, Any]:
         data[CONF_SIP_TERMINAL] = int(user_input[CONF_SIP_TERMINAL])
     if clip_dir := (user_input.get(CONF_CLIP_DIR) or "").strip():
         data[CONF_CLIP_DIR] = clip_dir
+    if user_input.get(CONF_SENSOR_CAMERA):
+        data[CONF_SENSOR_CAMERA] = True
     return data
 
 
@@ -83,6 +86,7 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_BASE_VIANA_ID): str,
                 vol.Optional(CONF_SIP_TERMINAL): _TERMINAL,
                 vol.Optional(CONF_CLIP_DIR): str,
+                vol.Optional(CONF_SENSOR_CAMERA, default=False): bool,
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
@@ -106,6 +110,7 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data.pop(CONF_BASE_VIANA_ID, None)
                 data.pop(CONF_SIP_TERMINAL, None)
                 data.pop(CONF_CLIP_DIR, None)
+                data.pop(CONF_SENSOR_CAMERA, None)
                 data.update(_camera_data(user_input))
                 return self.async_update_reload_and_abort(entry, data=data)
 
@@ -117,6 +122,7 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_BASE_VIANA_ID, description={"suggested_value": entry.data.get(CONF_BASE_VIANA_ID)}): str,
                 vol.Optional(CONF_SIP_TERMINAL, description={"suggested_value": entry.data.get(CONF_SIP_TERMINAL)}): _TERMINAL,
                 vol.Optional(CONF_CLIP_DIR, description={"suggested_value": entry.data.get(CONF_CLIP_DIR)}): str,
+                vol.Optional(CONF_SENSOR_CAMERA, default=entry.data.get(CONF_SENSOR_CAMERA, False)): bool,
             }
         )
         return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)

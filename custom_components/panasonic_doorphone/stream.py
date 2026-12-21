@@ -104,7 +104,7 @@ class MonitorService:
         self._manager.publish("clip")
         _LOGGER.info("Saved a ring clip to %s (%d NAL units, clip %s)", self._clip_dir, len(nals), "ok" if mp4 else "failed")
 
-    async def async_snapshot(self) -> bytes | None:
+    async def async_snapshot(self, device_name: str = "door", device_no: int | None = None) -> bytes | None:
         """A JPEG from the door camera, or None when it is busy, offline or not ready."""
         if self._lock.locked():
             return None
@@ -118,9 +118,9 @@ class MonitorService:
                 return None
             if not self._manager.connected:
                 return None
-            return await self._capture()
+            return await self._capture(device_name, device_no or self._door_no)
 
-    async def _capture(self) -> bytes | None:
+    async def _capture(self, device_name: str, device_no: int) -> bytes | None:
         nals: list[bytes] = []
         got_idr = asyncio.Event()
 
@@ -141,7 +141,8 @@ class MonitorService:
             self._base_id,
             self._local_ip,
             on_nal,
-            door_no=self._door_no,
+            door_no=device_no,
+            device_name=device_name,
             kick_ids=self._kick_ids,
             seq_nos=self._seq_nos,
         )
