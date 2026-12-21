@@ -180,3 +180,16 @@ async def test_sensor_name_follows_base_unit(hass, entry):
         await hass.async_block_till_done()
     state = hass.states.get("binary_sensor.window_sensor_4")
     assert state.attributes["friendly_name"] == "Back door"
+
+
+async def test_sensor_stays_available_when_base_reports_disabled(hass, entry):
+    disabled = sensors(door_status=1)
+    for sensor in disabled:
+        sensor["EnableStatus"] = 0
+    info = {"data201": {**HOME_INFO["data201"], "armMode": 2}}
+    with patch(f"{API}.get_home_info", return_value=info), patch(f"{API}.get_sensors", return_value=disabled):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    state = hass.states.get("binary_sensor.window_sensor_4")
+    assert state.state == STATE_ON
+    assert state.attributes["enable_status"] == 0
