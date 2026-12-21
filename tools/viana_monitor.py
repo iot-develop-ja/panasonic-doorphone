@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Try the VIANA monitor flow against a real base unit, using a registration borrowed from the official app.
+
+  --get-state   Read-only. Authenticate, send one getState kick to the base and print the shape of the answer.
+  --connect N   Ask the base to start a monitor call for N seconds and save the decoded video and audio under
+                ~/.doorphone-secrets/captures/. The intercom starts a call, so it needs
+                --i-confirm-the-intercom-will-start-a-call. A disconnect is always sent at the end.
+
+Secrets are never printed: the output has structure and counts only. The official app must be closed
+(the same registration cannot be online twice) and the Home Assistant integration's own cloud connection
+may drop while this runs, because it uses the same credentials.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import importlib.util
+import itertools
+import shutil
+import socket
+import sqlite3
+import sys
+import tempfile
+import time
+from datetime import datetime
+from pathlib import Path
+
+import aiohttp
+
+ROOT = Path(__file__).resolve().parents[1]
+PKG_DIR = ROOT / "custom_components" / "panasonic_doorphone" / "viana"
+SECRETS = Path("~/.doorphone-secrets").expanduser()
+DEFAULT_APP_DIR = SECRETS / "c330" / "com.panasonic.psn.android.doorphoneconnect"
+CONFIRM_FLAG = "--i-confirm-the-intercom-will-start-a-call"
+SAFE_SCALARS = {"response", "request", "result", "reason", "seqNo", "resultCode", "inHouse"}
+
+
+def load_viana():
+    spec = importlib.util.spec_from_file_location(
+        "viana_standalone", PKG_DIR / "__init__.py", submodule_search_locations=[str(PKG_DIR)]
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["viana_standalone"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def read_base_viana_id(app_dir: Path) -> str:
+    """The base unit's VIANA id (kick destination) that the official app saved from the base's own answer."""
+    db_dir = app_dir / "databases"
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("securitysettings.db", "securitysettings.db-wal", "securitysettings.db-shm"):
+            if (db_dir / name).exists():
+                shutil.copy(db_dir / name, tmp)
+        conn = sqlite3.connect(str(Path(tmp) / "securitysettings.db"))
+        try:
+            row = conn.execute("select viana_id from baseinfo where viana_id is not null and viana_id != '' limit 1").fetchone()
+        finally:
+            conn.close()
+    if not row:
+        sys.exit("no base unit id found in the app data")
+    return row[0]
+
+
+def describe_value(value, depth: int = 0):
+    """Key names and value types only; values are shown for a short allow-list of harmless keys."""
+    if isinstance(value, dict):
+        if depth >= 3:
+            return "{...}"
+        out = {}
+        for key, item in value.items():
+            out[key] = item if key in SAFE_SCALARS and isinstance(item, (bool, int, str)) and len(str(item)) < 40 else describe_value(item, depth + 1)
+        return out
+    if isinstance(value, list):
+        return [f"list[{len(value)}]"] + ([describe_value(value[0], depth + 1)] if value and depth < 3 else [])
+    return type(value).__name__
+
+
+def describe_envelope(envelope) -> dict:
+    return {
+        "root": envelope.root,
+        "command": envelope.command,
+        "kind": envelope.kind,
+        "result_code": envelope.result_code,
+        "tags": envelope.tags,
+        "param_keys": sorted(envelope.params),
+        "json": describe_value(envelope.json) if envelope.json is not None else None,
+    }
+
+
+def local_ip_towards(base_ip: str) -> str:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.connect((base_ip, 9))
+        return sock.getsockname()[0]
+
+
+async def open_channel(viana, session, args):
+    signature = Path(args.signature_file).expanduser().read_text().strip()
+    ctx = viana.build_ssl_context()
+    channel = await viana.KickChannel.open(session, signature, ssl_context=ctx)
+    auth = await channel.wait_for(lambda e: e.result_code is not None, 8)
+    if auth is not None and auth.result_code != 0:
+        await channel.close()
+        raise SystemExit(f"authentication was refused (resultCode {auth.result_code})")
+    print("authenticated" if auth is not None else "authentication sent (no explicit answer)")
+    return channel
+
+
+async def run_get_state(viana, args) -> int:
+    base_id = read_base_viana_id(args.app_dir)
+    kick_ids = itertools.count(int(time.time()) & 0xFFFFFFF0)
+    async with aiohttp.ClientSession() as session:
+        channel = await open_channel(viana, session, args)
+        try:
+            from_calls = importlib.import_module("viana_standalone.calls")
+            seq_no = 1
+            await channel.send(from_calls.build_get_state(next(kick_ids), base_id, seq_no))
+            print("getState sent")
+            answer = await channel.wait_for(
+                lambda e: bool(e.json) and e.json.get("request") != "notifyState" and e.command != "auth", args.wait
+            )
+        finally:
+            await channel.close()
+    if answer is None:
+        print("no answer within the wait time")
+        return 1
+    import json
+
+    print(json.dumps(describe_envelope(answer), ensure_ascii=False, indent=1))
+    return 0
+
+
+async def run_connect(viana, args) -> int:
+    calls = importlib.import_module("viana_standalone.calls")
+    capture_mod = importlib.import_module("viana_standalone.capture")
+    base_id = read_base_viana_id(args.app_dir)
+    local_ip = args.local_ip or local_ip_towards(args.base_ip)
+    kick_ids = itertools.count(int(time.time()) & 0xFFFFFFF0)
+    seq_nos = itertools.count(1)
+    capture = capture_mod.Capture(args.out_dir, datetime.now().strftime("%Y%m%d-%H%M%S"))
+    sent_connect = False
+    async with aiohttp.ClientSession() as session:
+        channel = await open_channel(viana, session, args)
+
+        def on_envelope(envelope) -> None:
+            session_obj.handle_kick(envelope)
+            if envelope.root == "request" and envelope.kick_id is not None:
+                asyncio.get_running_loop().create_task(channel.send(calls.build_status_ack(envelope.kick_id, base_id)))
+
+        async def send_kick(text: str) -> None:
+            nonlocal sent_connect
+            if '"request": "connect"' in text:
+                sent_connect = True
+            await channel.send(text)
+
+        session_obj = viana.MonitorSession(
+            send_kick, base_id, local_ip, capture.on_nal, capture.on_audio, door_no=args.door_no, kick_ids=kick_ids, seq_nos=seq_nos
+        )
+        channel.add_handler(on_envelope)
+        code = 0
+        try:
+            print(f"starting the monitor call for {args.connect:.0f}s (local address {local_ip})")
+            await session_obj.start()
+            print("the base accepted the call; receiving")
+            await asyncio.sleep(args.connect)
+        except viana.MonitorError as err:
+            print(f"monitor failed: {err}")
+            code = 1
+        finally:
+            if session_obj.active:
+                await session_obj.stop()
+            elif sent_connect:
+                await channel.send(calls.build_disconnect(next(kick_ids), base_id, next(seq_nos)))
+            await asyncio.sleep(1)
+            if session_obj.video is not None:
+                print(f"video packets {session_obj.video.media_packets}, challenges answered {session_obj.video.challenges}")
+            if session_obj.audio is not None:
+                print(f"audio packets {session_obj.audio.media_packets}, challenges answered {session_obj.audio.challenges}")
+            capture.close()
+            await channel.close()
+    import json
+
+    print(json.dumps(capture.summary(), indent=1))
+    return code
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--get-state", action="store_true")
+    mode.add_argument("--connect", type=float, metavar="SECONDS")
+    parser.add_argument(CONFIRM_FLAG, dest="confirmed", action="store_true")
+    parser.add_argument("--app-dir", type=Path, default=DEFAULT_APP_DIR)
+    parser.add_argument("--signature-file", default=str(SECRETS / "viana_signature.txt"))
+    parser.add_argument("--out-dir", type=Path, default=SECRETS / "captures")
+    parser.add_argument("--base-ip", help="base unit LAN address, used to pick the local address for the media sockets")
+    parser.add_argument("--local-ip")
+    parser.add_argument("--door-no", type=int, default=1)
+    parser.add_argument("--wait", type=float, default=12.0)
+    args = parser.parse_args(argv)
+    if args.connect is not None:
+        if not args.confirmed:
+            parser.error(f"--connect makes the intercom start a call; add {CONFIRM_FLAG} to proceed")
+        if not (args.base_ip or args.local_ip):
+            parser.error("--connect needs --base-ip (or --local-ip)")
+        if not 1 <= args.connect <= 120:
+            parser.error("--connect takes 1 to 120 seconds")
+    return args
+
+
+async def main(argv=None) -> int:
+    args = parse_args(argv)
+    viana = load_viana()
+    return await (run_get_state(viana, args) if args.get_state else run_connect(viana, args))
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))
