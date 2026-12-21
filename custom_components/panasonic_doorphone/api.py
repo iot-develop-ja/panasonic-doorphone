@@ -27,6 +27,7 @@ _POLL_INTERVAL = 0.3
 _POLL_ATTEMPTS = 30
 _TIMEOUT = aiohttp.ClientTimeout(total=10)
 _RESULT_PENDING = 1
+_RESULT_BUSY = 100
 
 
 class DoorphoneError(Exception):
@@ -34,6 +35,10 @@ class DoorphoneError(Exception):
 
 
 class DoorphoneConnectionError(DoorphoneError):
+    pass
+
+
+class DoorphoneBusyError(DoorphoneError):
     pass
 
 
@@ -63,11 +68,15 @@ class DoorphoneApi:
 
     async def _request_locked(self, code: int, data: dict[str, Any] | None = None) -> dict[str, Any]:
         first = await self._post("devm_request.cgi", code, data)
+        if first.get("result") == _RESULT_BUSY:
+            raise DoorphoneBusyError(f"Request {code}: base unit is busy")
         if first.get("result") != 0:
             raise DoorphoneError(f"Request {code} rejected: {first.get('result')}")
         for _ in range(_POLL_ATTEMPTS):
             result = await self._post("devm_confirm_result.cgi", code, None)
             if result.get("result") != _RESULT_PENDING:
+                if result.get("result") == _RESULT_BUSY:
+                    raise DoorphoneBusyError(f"Request {code}: base unit is busy")
                 if result.get("result") != 0:
                     raise DoorphoneError(f"Request {code} failed: {result.get('result')}")
                 return result

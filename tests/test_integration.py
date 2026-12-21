@@ -135,3 +135,32 @@ async def test_diagnostics_redacts_identifiers(hass, entry):
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["entry"][CONF_DEVICE_ID] == "**REDACTED**"
     assert diag["entry"][CONF_HOST] == "**REDACTED**"
+
+
+async def test_busy_base_keeps_previous_data(hass, entry):
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    from custom_components.panasonic_doorphone.api import DoorphoneBusyError
+
+    await setup(hass, entry, arm_mode=2)
+    with patch(f"{API}.get_home_info", side_effect=DoorphoneBusyError("busy")):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=40))
+        await hass.async_block_till_done()
+    assert hass.states.get("alarm_control_panel.panasonic_doorphone").state == "armed_away"
+    assert hass.states.get("binary_sensor.panasonic_doorphone_window_sensor_4").state == STATE_OFF
+
+
+async def test_other_errors_make_entities_unavailable(hass, entry):
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    await setup(hass, entry, arm_mode=2)
+    with patch(f"{API}.get_home_info", side_effect=DoorphoneError("boom")):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=40))
+        await hass.async_block_till_done()
+    assert hass.states.get("alarm_control_panel.panasonic_doorphone").state == "unavailable"

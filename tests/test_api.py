@@ -109,3 +109,19 @@ async def test_connection_error_is_wrapped():
     session = FakeSession([aiohttp.ClientConnectionError("boom")])
     with pytest.raises(DoorphoneConnectionError):
         await DoorphoneApi(session, "192.0.2.1", "dev@1").get_home_info()
+
+
+async def test_busy_result_raises_busy_error():
+    from custom_components.panasonic_doorphone.api import DoorphoneBusyError
+
+    session = FakeSession([{"result": 0}, {"result": 100}])
+    with pytest.raises(DoorphoneBusyError):
+        await DoorphoneApi(session, "192.0.2.1", "dev@1").get_home_info()
+
+
+async def test_busy_first_response_raises_busy_error():
+    from custom_components.panasonic_doorphone.api import DoorphoneBusyError
+
+    session = FakeSession([{"result": 100}])
+    with pytest.raises(DoorphoneBusyError):
+        await DoorphoneApi(session, "192.0.2.1", "dev@1").get_home_info()
