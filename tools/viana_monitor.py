@@ -194,7 +194,15 @@ async def run_connect(viana, args) -> int:
             print(f"starting the monitor call for {args.connect:.0f}s (local address {local_ip})")
             await session_obj.start()
             print("the base accepted the call; receiving")
-            await asyncio.sleep(args.connect)
+            if args.send_audio:
+                audio_mod = importlib.import_module("viana_standalone.audio")
+                frames = audio_mod.load_frames(str(args.send_audio))
+                await asyncio.sleep(args.audio_delay)
+                sent = await audio_mod.play_frames(session_obj.send_audio, frames)
+                print(f"sent {sent} of {len(frames)} audio frames (20 ms each)")
+                await asyncio.sleep(max(0.0, args.connect - args.audio_delay - sent * audio_mod.FRAME_SECONDS))
+            else:
+                await asyncio.sleep(args.connect)
         except viana.MonitorError as err:
             print(f"monitor failed: {err}")
             code = 1
@@ -244,6 +252,8 @@ def parse_args(argv=None):
     parser.add_argument("--attr", help='JSON merged into the connect "attr" (experiments), e.g. {"isSlowSpeedVideoReception": true}')
     parser.add_argument("--device-name", default="door", help="door (door unit) or nwcam (sensor camera)")
     parser.add_argument("--door-no", type=int, default=1)
+    parser.add_argument("--send-audio", type=Path, help="WAV (16-bit PCM) or raw 8 kHz A-law file to play to the door unit during --connect")
+    parser.add_argument("--audio-delay", type=float, default=2.0, help="seconds to wait after the call starts before sending audio")
     parser.add_argument("--wait", type=float, default=12.0)
     args = parser.parse_args(argv)
     if args.connect is not None:
