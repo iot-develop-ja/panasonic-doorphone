@@ -29,6 +29,16 @@ def test_active_calls_lists_motion_events_only():
     assert active_calls(notice({"deviceName": "nwcam", "deviceNo": 1, "isRingSetting": False})) == {("nwcam", 1)}
     assert active_calls(notice({"deviceName": "door", "deviceNo": 1, "isRingSetting": True})) == set()
     assert active_calls(notice(None, None)) == set()
+
+
+def test_wireless_camera_motion_is_reported_with_ring_setting_true():
+    assert active_calls(notice({"deviceName": "wcam", "deviceNo": 1, "isRingSetting": True})) == {("wcam", 1)}
+
+
+def test_wireless_camera_motion_is_not_a_doorbell():
+    from custom_components.panasonic_doorphone.viana import detect_ring
+
+    assert detect_ring(notice({"deviceName": "wcam", "deviceNo": 1, "isRingSetting": True})) is False
     assert active_calls(KickEnvelope(root="notice", command="kick", params={})) is None
 
 

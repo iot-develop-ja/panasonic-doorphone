@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .alarm_control_panel import device_info
-from .const import CONF_SENSOR_CAMERA, DATA_VIANA, DEVICE_KIND_WINDOW_SENSOR, DOMAIN
+from .const import CONF_SENSOR_CAMERA, CONF_WIRELESS_CAMERAS, DATA_VIANA, DEVICE_KIND_WINDOW_SENSOR, DOMAIN
 from .coordinator import DoorphoneCoordinator
 from .manager import VianaManager
 
@@ -36,6 +36,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         ]
         if entry.data.get(CONF_SENSOR_CAMERA):
             sensors.append(DoorphoneMotionSensor(manager, entry, "nwcam", 1, "sensor_camera_motion"))
+        numbers = entry.data.get(CONF_WIRELESS_CAMERAS, "")
+        for number in dict.fromkeys(int(n) for n in numbers.split(",") if n):
+            sensors.append(DoorphoneMotionSensor(manager, entry, "wcam", number, "wireless_camera_motion"))
         async_add_entities(sensors)
 
     @callback
@@ -127,8 +130,10 @@ class DoorphoneMotionSensor(_ManagerSensor):
     _attr_device_class = BinarySensorDeviceClass.MOTION
 
     def __init__(self, manager: VianaManager, entry: ConfigEntry, device_name: str, device_no: int, key: str) -> None:
-        super().__init__(manager, entry, key)
+        super().__init__(manager, entry, key if device_name != "wcam" else f"{key}_{device_no}")
         self._attr_translation_key = key
+        if device_name == "wcam":
+            self._attr_translation_placeholders = {"number": str(device_no)}
         self._device = (device_name, device_no)
 
     @property

@@ -90,7 +90,8 @@
       },
       "sensor_camera_motion": {
         "name": "Sensor camera motion"
-      }
+      },
+      "wireless_camera_motion": {"name": "Wireless camera {number} motion"}
     },
     "camera": {
       "door_camera": {
