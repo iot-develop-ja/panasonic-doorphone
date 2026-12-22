@@ -4,7 +4,7 @@
 - 音声は PCMA（PT8）、8kHz、20ms、160バイト。映像と同じく、RTPヘッダ以外を `xorData` で繰り返しXORする
 - モニター（`connect` の `connectKind: 2`）のSDPオファーは音声が `sendrecv`（`viana/sdp.py`）。送信の仕組みは既にある（`MonitorSession.send_audio` → `RtpSender`）
 - 送信側のSSRCはキープアライブと同じ。キープアライブ（CC=3、SSRC=pairingId）は音声ポートにも5秒ごとに必要
-- 公式アプリのデコンパイル結果（temp/dpc）では、通話中の声の送信は、アプリ側のマイクのミュート解除（`setMicMutedForUser(false)`）だけで始まる。専用のHTTPS要求は見つからない（SDK内部の通話は `connect` の `connectKind` 1=親機と通話 / 2=モニター / 4=資源制御 / 5=録画メモ）
+- 公式アプリのデコンパイル結果（temp/dpc）では、通話中の声の送信は、アプリ側のマイクのミュート解除（`setMicMutedForUser(false)`）だけで始まる。専用の要求は、grepした範囲では見つからなかった（網羅はしていない）（SDK内部の通話は `connect` の `connectKind` 1=親機と通話 / 2=モニター / 4=資源制御 / 5=録画メモ）
 - 親機と通話する要求は `connect`（`connectKind: 1`、`deviceType` が BASESET）。`sendRequestTalkExtension` がそれ
 - 今回追加: `viana/audio.py`（WAV/生A-lawを160バイトのフレームにして、20ms間隔で `send` に渡す）とテスト
 
@@ -15,7 +15,7 @@
 4. モニター接続で送った声が、呼び出し中の玄関子機から出るか
 
 ## 確かめる手順（ユーザーにお願いする）
-前提: C330のアダプタ設定は従来どおり（Frida `fcm.js` + `ssl_hook.js`、tcpdump）。HAのドアホン連携は一時停止。
+前提: C330は従来どおり（Frida `fcm.js` + `ssl_hook.js`、tcpdump）。HAのドアホン連携は一時停止。
 1. HAのドアホン連携を無効にして、C330で公式アプリを起動し、Fridaのssl_hookとtcpdumpを開始する
 2. 玄関で呼び鈴を押す
 3. アプリの着信画面で「応答」をタップして、数秒話す
