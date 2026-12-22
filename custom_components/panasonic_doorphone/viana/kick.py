@@ -93,13 +93,16 @@ def detect_ring(envelope: KickEnvelope) -> bool | None:
         return None
     for call in calls:
         main = call.get("mainCall") if isinstance(call, dict) else None
-        if isinstance(main, dict) and main.get("isRingSetting") is True:
+        if isinstance(main, dict) and main.get("deviceName") == "door" and main.get("isRingSetting") is True:
             return True
     return False
 
 
 def active_calls(envelope: KickEnvelope) -> set[tuple[str, int]] | None:
-    """Devices with a call in progress that is not ringing (a motion event), as (name, number).
+    """Devices with a motion event, as (name, number).
+
+    The door unit ringing is a doorbell, not motion. Every other device reports motion with
+    isRingSetting false (sensor camera) or true (wireless camera).
 
     None when the envelope is not a call-state notification.
     """
@@ -112,8 +115,9 @@ def active_calls(envelope: KickEnvelope) -> set[tuple[str, int]] | None:
     found: set[tuple[str, int]] = set()
     for call in calls:
         main = call.get("mainCall") if isinstance(call, dict) else None
-        if isinstance(main, dict) and main.get("isRingSetting") is False:
-            name, number = main.get("deviceName"), main.get("deviceNo")
-            if isinstance(name, str) and isinstance(number, int):
-                found.add((name, number))
+        if not isinstance(main, dict):
+            continue
+        name, number, ring = main.get("deviceName"), main.get("deviceNo"), main.get("isRingSetting")
+        if isinstance(name, str) and isinstance(number, int) and (ring is False or (ring is True and name == "wcam")):
+            found.add((name, number))
     return found

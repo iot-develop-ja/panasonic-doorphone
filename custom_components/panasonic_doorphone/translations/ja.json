@@ -90,7 +90,8 @@
       },
       "sensor_camera_motion": {
         "name": "センサーカメラの人感"
-      }
+      },
+      "wireless_camera_motion": {"name": "ワイヤレスカメラ {number}の人感"}
     },
     "camera": {
       "door_camera": {
