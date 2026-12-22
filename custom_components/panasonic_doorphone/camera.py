@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .alarm_control_panel import device_info
-from .const import CONF_SENSOR_CAMERA, DATA_MONITOR, DATA_VIANA
+from .const import CONF_SENSOR_CAMERA, CONF_WIRELESS_CAMERAS, DATA_MONITOR, DATA_VIANA
 from .manager import VianaManager
 from .stream import MonitorService
 
@@ -22,6 +22,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         cameras = [DoorphoneCamera(service, manager, entry, "door", 1, "door_camera")]
         if entry.data.get(CONF_SENSOR_CAMERA):
             cameras.append(DoorphoneCamera(service, manager, entry, "nwcam", 1, "sensor_camera"))
+        numbers = entry.data.get(CONF_WIRELESS_CAMERAS, "")
+        for number in dict.fromkeys(int(n) for n in numbers.split(",") if n):
+            cameras.append(DoorphoneCamera(service, manager, entry, "wcam", number, "wireless_camera"))
         async_add_entities(cameras)
 
 
@@ -41,6 +44,9 @@ class DoorphoneCamera(Camera):
         self._device_no = device_no
         self._attr_translation_key = key
         self._attr_unique_id = f"{entry.entry_id}_{key}"
+        if device_name == "wcam":
+            self._attr_unique_id += f"_{device_no}"
+            self._attr_translation_placeholders = {"number": str(device_no)}
         self._attr_device_info = device_info(entry)
         self._image: bytes | None = None
         self._taken = 0.0

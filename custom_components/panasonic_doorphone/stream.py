@@ -20,6 +20,7 @@ from .manager import VianaManager
 from .viana.clips import first_frame_jpeg, save_clip
 from .viana.ring import RingRecorder, is_door_ring
 from .viana import MonitorError, MonitorSession, VianaError, calls
+from .viana import wcam
 from .viana.sip import SipRegistrar
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,6 +52,7 @@ class MonitorService:
         mac: str,
         clip_dir: Path | None = None,
         door_no: int = 1,
+        device_id: str | None = None,
     ) -> None:
         self._hass = hass
         self._manager = manager
@@ -58,6 +60,7 @@ class MonitorService:
         self._base_id = base_viana_id
         self._terminal = terminal
         self._mac = mac
+        self._device_id = device_id
         self._door_no = door_no
         self._lock = asyncio.Lock()
         self._registrar: SipRegistrar | None = None
@@ -118,7 +121,27 @@ class MonitorService:
                 return None
             if not self._manager.connected:
                 return None
+            if device_name == "wcam":
+                return await self._wireless_snapshot(device_no or 1)
             return await self._capture(device_name, device_no or self._door_no)
+
+    async def _wireless_snapshot(self, number: int) -> bytes | None:
+        if not self._device_id or not self._local_ip:
+            return None
+        # Allow the SIP NOTIFY exchange before opening HTTPS.
+        await asyncio.sleep(1)
+        if not self.ready:
+            return None
+        # Keep the tool’s two-camera layout, with the requested device on the left.
+        try:
+            nals = await wcam.snapshot(
+                self._base_ip, self._device_id, self._local_ip, number,
+                2 if number == 1 else 1, SNAPSHOT_TIMEOUT,
+            )
+        except (OSError, EOFError, RuntimeError, ValueError, IndexError) as err:
+            _LOGGER.debug("Wireless snapshot failed (%s)", type(err).__name__)
+            return None
+        return await self._hass.async_add_executor_job(decode_jpeg, nals) if nals else None
 
     async def _capture(self, device_name: str, device_no: int) -> bytes | None:
         nals: list[bytes] = []

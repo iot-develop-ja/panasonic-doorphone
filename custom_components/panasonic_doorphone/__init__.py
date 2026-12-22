@@ -60,6 +60,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data[CONF_BASE_VIANA_ID],
             str(entry.data[CONF_SIP_TERMINAL]),
             entry.data[CONF_DEVICE_ID].split("@", 1)[0],
+            device_id=entry.data[CONF_DEVICE_ID],
             clip_dir=default_clip_dir(hass, entry.data.get(CONF_CLIP_DIR)),
         )
         hass.data.setdefault(DATA_MONITOR, {})[entry.entry_id] = service
