@@ -41,7 +41,7 @@ def write_mp4(nals: list[bytes], path: Path) -> bool:
     return written > 0
 
 
-def first_frame_jpeg(nals: list[bytes]) -> bytes | None:
+def first_frame_jpeg(nals: list[bytes], top_left_quarter: bool = False) -> bytes | None:
     codec = av.CodecContext.create("h264", "r")
     frame = None
     try:
@@ -58,6 +58,9 @@ def first_frame_jpeg(nals: list[bytes]) -> bytes | None:
             break
     if frame is None:
         return None
+    if top_left_quarter:
+        pixels = frame.to_ndarray(format="rgb24")[: frame.height // 2, : frame.width // 2]
+        frame = av.VideoFrame.from_ndarray(pixels, format="rgb24")
     encoder = av.CodecContext.create("mjpeg", "w")
     encoder.width, encoder.height = frame.width, frame.height
     encoder.pix_fmt = "yuvj420p"

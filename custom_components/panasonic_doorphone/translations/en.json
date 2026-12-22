@@ -11,6 +11,7 @@
           "base_viana_id": "Base unit cloud ID (optional)",
           "sip_terminal": "Handset number (21-28, optional)",
           "clip_dir": "Folder for ring clips (optional)",
+          "wireless_cameras": "Wireless camera numbers (experimental, comma-separated)",
           "sensor_camera": "Sensor camera 1 (optional)"
         },
         "data_description": {
@@ -18,6 +19,7 @@
           "base_viana_id": "Needed for the door camera picture. It is the base unit's ID in the cloud.",
           "sip_terminal": "Needed for the door camera picture. The handset number the base gave to the registered handset.",
           "clip_dir": "Where the last 5 ring videos and pictures are saved. Default: the media folder, in a folder named doorphone. A mounted network share works too.",
+          "wireless_cameras": "Wireless camera numbers (experimental, comma-separated)",
           "sensor_camera": "Adds the sensor camera 1 picture and its motion sensor."
         }
       },
@@ -31,6 +33,7 @@
           "base_viana_id": "Base unit cloud ID (optional)",
           "sip_terminal": "Handset number (21-28, optional)",
           "clip_dir": "Folder for ring clips (optional)",
+          "wireless_cameras": "Wireless camera numbers (experimental, comma-separated)",
           "sensor_camera": "Sensor camera 1 (optional)"
         },
         "data_description": {
@@ -38,6 +41,7 @@
           "base_viana_id": "Needed for the door camera picture. It is the base unit's ID in the cloud.",
           "sip_terminal": "Needed for the door camera picture. The handset number the base gave to the registered handset.",
           "clip_dir": "Where the last 5 ring videos and pictures are saved. Default: the media folder, in a folder named doorphone. A mounted network share works too.",
+          "wireless_cameras": "Wireless camera numbers (experimental, comma-separated)",
           "sensor_camera": "Adds the sensor camera 1 picture and its motion sensor."
         }
       }
@@ -92,6 +96,7 @@
       "door_camera": {
         "name": "Door camera"
       },
+      "wireless_camera": {"name": "Wireless camera {number}"},
       "sensor_camera": {
         "name": "Sensor camera"
       }

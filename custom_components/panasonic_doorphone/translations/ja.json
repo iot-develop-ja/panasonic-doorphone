@@ -11,6 +11,7 @@
           "base_viana_id": "親機のクラウドID（任意）",
           "sip_terminal": "子機の番号（21〜28、任意）",
           "clip_dir": "呼び鈴の映像の保存フォルダ（任意）",
+          "wireless_cameras": "ワイヤレスカメラ番号（試験対応、カンマ区切り）",
           "sensor_camera": "センサーカメラ1を使う（任意）"
         },
         "data_description": {
@@ -18,6 +19,7 @@
           "base_viana_id": "ドアカメラの画像に必要です。親機のクラウド上のIDです。",
           "sip_terminal": "ドアカメラの画像に必要です。登録済みの子機に親機が割り当てた番号です。",
           "clip_dir": "直近5回分の呼び鈴の動画と静止画の保存先です。空なら media フォルダの doorphone に保存します。マウントしたファイルサーバも使えます。",
+          "wireless_cameras": "ワイヤレスカメラ番号（試験対応、カンマ区切り）",
           "sensor_camera": "センサーカメラ1の画像と人感のセンサーを追加します。"
         }
       },
@@ -31,6 +33,7 @@
           "base_viana_id": "親機のクラウドID（任意）",
           "sip_terminal": "子機の番号（21〜28、任意）",
           "clip_dir": "呼び鈴の映像の保存フォルダ（任意）",
+          "wireless_cameras": "ワイヤレスカメラ番号（試験対応、カンマ区切り）",
           "sensor_camera": "センサーカメラ1を使う（任意）"
         },
         "data_description": {
@@ -38,6 +41,7 @@
           "base_viana_id": "ドアカメラの画像に必要です。親機のクラウド上のIDです。",
           "sip_terminal": "ドアカメラの画像に必要です。登録済みの子機に親機が割り当てた番号です。",
           "clip_dir": "直近5回分の呼び鈴の動画と静止画の保存先です。空なら media フォルダの doorphone に保存します。マウントしたファイルサーバも使えます。",
+          "wireless_cameras": "ワイヤレスカメラ番号（試験対応、カンマ区切り）",
           "sensor_camera": "センサーカメラ1の画像と人感のセンサーを追加します。"
         }
       }
@@ -92,6 +96,7 @@
       "door_camera": {
         "name": "ドアカメラ"
       },
+      "wireless_camera": {"name": "ワイヤレスカメラ {number}"},
       "sensor_camera": {
         "name": "センサーカメラ"
       }

@@ -17,6 +17,7 @@ from .const import (
     CONF_HOST,
     CONF_REMOVE_VIANA_SIGNATURE,
     CONF_SENSOR_CAMERA,
+    CONF_WIRELESS_CAMERAS,
     CONF_SIP_TERMINAL,
     CONF_VIANA_SIGNATURE,
     DOMAIN,
@@ -27,6 +28,7 @@ _LOGGER = logging.getLogger(__name__)
 
 _SIGNATURE_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 _TERMINAL = vol.All(vol.Coerce(int), vol.Range(min=21, max=28))
+_WIRELESS = vol.All(str, vol.Match(r"^(?:[1-9][0-9]*(?:, *[1-9][0-9]*)*)?$"))
 
 
 def _camera_data(user_input: dict[str, Any]) -> dict[str, Any]:
@@ -39,6 +41,8 @@ def _camera_data(user_input: dict[str, Any]) -> dict[str, Any]:
         data[CONF_CLIP_DIR] = clip_dir
     if user_input.get(CONF_SENSOR_CAMERA):
         data[CONF_SENSOR_CAMERA] = True
+    if numbers := user_input.get(CONF_WIRELESS_CAMERAS):
+        data[CONF_WIRELESS_CAMERAS] = numbers
     return data
 
 
@@ -87,6 +91,7 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_SIP_TERMINAL): _TERMINAL,
                 vol.Optional(CONF_CLIP_DIR): str,
                 vol.Optional(CONF_SENSOR_CAMERA, default=False): bool,
+                vol.Optional(CONF_WIRELESS_CAMERAS): _WIRELESS,
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
@@ -111,6 +116,7 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data.pop(CONF_SIP_TERMINAL, None)
                 data.pop(CONF_CLIP_DIR, None)
                 data.pop(CONF_SENSOR_CAMERA, None)
+                data.pop(CONF_WIRELESS_CAMERAS, None)
                 data.update(_camera_data(user_input))
                 return self.async_update_reload_and_abort(entry, data=data)
 
@@ -123,6 +129,7 @@ class DoorphoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_SIP_TERMINAL, description={"suggested_value": entry.data.get(CONF_SIP_TERMINAL)}): _TERMINAL,
                 vol.Optional(CONF_CLIP_DIR, description={"suggested_value": entry.data.get(CONF_CLIP_DIR)}): str,
                 vol.Optional(CONF_SENSOR_CAMERA, default=entry.data.get(CONF_SENSOR_CAMERA, False)): bool,
+                vol.Optional(CONF_WIRELESS_CAMERAS, default=entry.data.get(CONF_WIRELESS_CAMERAS, "")): _WIRELESS,
             }
         )
         return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)
