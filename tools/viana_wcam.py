@@ -84,6 +84,9 @@ async def run_registered(args, common, viana, device_id, local_ip, deadline, cle
                 udp_count += 1
                 if len(data) > 12 and data[0] >> 6 == 2 and data[1] & 127 == 97:
                     rtp_count += 1
+                    if args.dump and rtp_count <= 400:
+                        with open(args.dump, "ab") as f:
+                            f.write(len(data).to_bytes(2, "big") + data)
 
     loop = asyncio.get_running_loop()
     import random
@@ -136,6 +139,7 @@ def main() -> int:
     p.add_argument("--with-105", action="store_true")
     p.add_argument("--with-348", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--even-port", action="store_true")
+    p.add_argument("--dump", type=Path, help="append the first 400 RTP packets (length-prefixed) to this file")
     p.add_argument("--left", type=int, default=1)
     p.add_argument("--right", type=int, default=2)
     p.add_argument("--wait", type=float, default=6.0, help="total seconds including SIP and HTTPS setup")

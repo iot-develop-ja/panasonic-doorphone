@@ -37,8 +37,8 @@ def local_ip_towards(host: str) -> str:
         return sock.getsockname()[0]
 
 
-def decode_jpeg(nals: list[bytes]) -> bytes | None:
-    return first_frame_jpeg(nals)
+def decode_jpeg(nals: list[bytes], top_left_quarter: bool = False) -> bytes | None:
+    return first_frame_jpeg(nals, top_left_quarter)
 
 
 class MonitorService:
@@ -141,7 +141,7 @@ class MonitorService:
         except (OSError, EOFError, RuntimeError, ValueError, IndexError) as err:
             _LOGGER.debug("Wireless snapshot failed (%s)", type(err).__name__)
             return None
-        return await self._hass.async_add_executor_job(decode_jpeg, nals) if nals else None
+        return await self._hass.async_add_executor_job(decode_jpeg, nals, True) if nals else None
 
     async def _capture(self, device_name: str, device_no: int) -> bytes | None:
         nals: list[bytes] = []
