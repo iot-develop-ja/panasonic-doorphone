@@ -83,7 +83,7 @@ class MediaReceiver(asyncio.DatagramProtocol):
         self._base_addr = base_addr
         self._xor_data = xor_data
         self._auth = (auth_a, auth_b)
-        self._sender = media.RtpSender(self.payload_type, ssrc)
+        self._sender = media.RtpSender(self.payload_type, ssrc, 0x80 | media.HANDSET_MARK)
         self._keepalive = media.build_keepalive(self.payload_type, ssrc)
         self._send_keepalive()
 

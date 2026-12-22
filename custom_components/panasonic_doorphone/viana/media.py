@@ -40,15 +40,16 @@ def payload_offset(packet: bytes) -> int | None:
 class RtpSender:
     """Builds outbound RTP packets (no CSRC, no extension, no padding)."""
 
-    def __init__(self, payload_type: int, ssrc: int) -> None:
+    def __init__(self, payload_type: int, ssrc: int, first_byte: int = 0x80) -> None:
         self.payload_type = payload_type
         self.ssrc = ssrc
+        self.first_byte = first_byte
         self.seq = 0
         self.timestamp = 0
 
     def build(self, payload: bytes, timestamp_step: int) -> bytes:
         header = struct.pack(
-            "!BBHII", 0x80, self.payload_type & 0x7F, self.seq, self.timestamp, self.ssrc
+            "!BBHII", self.first_byte, self.payload_type & 0x7F, self.seq, self.timestamp, self.ssrc
         )
         self.seq = (self.seq + 1) & 0xFFFF
         self.timestamp = (self.timestamp + timestamp_step) & 0xFFFFFFFF

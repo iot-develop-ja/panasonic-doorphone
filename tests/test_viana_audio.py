@@ -71,3 +71,11 @@ def test_play_frames_schedule_and_stop():
 def test_bad_frame_length():
     with pytest.raises(audio.AudioError):
         asyncio.run(audio.play_frames(lambda f: True, [b"x"], clock=lambda: 0.0))
+
+
+def test_connect_change_request():
+    from custom_components.panasonic_doorphone.viana import calls
+
+    text = calls.build_connect_change(0x1234, "abc", 9)
+    assert '"request": "connectChange"' in text and '"connectKind": 1' in text and '"seqNo": 9' in text
+    assert "SDP" not in text
