@@ -133,6 +133,7 @@ async def run_get_state(viana, args) -> int:
 async def run_connect(viana, args) -> int:
     calls = importlib.import_module("viana_standalone.calls")
     capture_mod = importlib.import_module("viana_standalone.capture")
+    ring_mod = importlib.import_module("viana_standalone.ring")
     base_id = read_base_viana_id(args.app_dir)
     local_ip = args.local_ip or local_ip_towards(args.base_ip)
     kick_ids = itertools.count(int(time.time()) & 0xFFFFFFF0)
@@ -176,7 +177,8 @@ async def run_connect(viana, args) -> int:
                 if door:
                     print("doorState:", json.dumps(door, ensure_ascii=False))
             session_obj.handle_kick(envelope)
-            if envelope.root == "request" and envelope.kick_id is not None:
+            # acknowledging a ring notice cuts the ring short, so leave those unanswered
+            if envelope.root == "request" and envelope.kick_id is not None and not ring_mod.is_door_ring(envelope):
                 asyncio.get_running_loop().create_task(channel.send(calls.build_status_ack(envelope.kick_id, base_id)))
 
         async def send_kick(text: str) -> None:
