@@ -246,3 +246,14 @@ async def test_disconnect_is_sent_even_when_the_base_never_answers(tool, tmp_pat
     assert await tool.run_connect(viana, args) == 1
     assert '"request": "connect"' in sent[0]
     assert any('"request": "disconnect"' in text for text in sent[1:])
+
+
+def test_capture_counts_annex_b_units(tmp_path):
+    cap = Capture(tmp_path, "annexb")
+    start = b"\x00\x00\x00\x01"
+    cap.on_nal(start + make_sps(40, 30))
+    cap.on_nal(start + b"\x65\x88\x84")
+    cap.close()
+    assert cap.summary()["video_frames"] == 1
+    assert cap.summary()["resolution"] == "640x480"
+    assert cap.video_path.read_bytes().count(start + start) == 0
