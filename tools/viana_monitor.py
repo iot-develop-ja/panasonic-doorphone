@@ -130,6 +130,26 @@ async def run_get_state(viana, args) -> int:
     return 0
 
 
+def format_call_state(payload: dict | None) -> str | None:
+    """One line per notice showing who is in which call; only device names and flags are kept."""
+    calls = ((payload or {}).get("attr") or {}).get("callStateArray")
+    if not isinstance(calls, list):
+        return None
+
+    def one(call) -> str:
+        if not isinstance(call, dict) or not call.get("deviceName"):
+            return "-"
+        ringing = " ringing" if call.get("isRingSetting") is True else ""
+        return f"{call['deviceName']}{call.get('deviceNo', '')}{ringing}"
+
+    slots = []
+    for entry in calls:
+        if isinstance(entry, dict):
+            subs = "".join(f"+{one(sub)}" for sub in entry.get("subCallArray") or [])
+            slots.append(f"{entry.get('smartPNo')}:{one(entry.get('mainCall'))}{subs}")
+    return " ".join(slots)
+
+
 async def run_connect(viana, args) -> int:
     calls = importlib.import_module("viana_standalone.calls")
     capture_mod = importlib.import_module("viana_standalone.capture")
@@ -173,6 +193,9 @@ async def run_connect(viana, args) -> int:
         def on_envelope(envelope) -> None:
             if envelope.json is not None:
                 print("inbound:", json.dumps(describe_value(envelope.json), ensure_ascii=False))
+                state = format_call_state(envelope.json)
+                if state is not None:
+                    print("calls:", state)
                 door = (envelope.json.get("attr") or {}).get("doorState")
                 if door:
                     print("doorState:", json.dumps(door, ensure_ascii=False))

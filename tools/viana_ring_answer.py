@@ -4,6 +4,9 @@
 The answer is a "connect" with connectKind 1 (talk) to the door unit, which is what the official app
 sends when its answer button is pressed; voice RTP then carries the same mark as usual. Close the official app and disable the Home Assistant integration first.
 
+With --observe SECONDS it does not answer. It only prints how the call state changes after the ring,
+to learn what is notified when another device answers.
+
   python tools/viana_ring_answer.py --base-ip 192.168.10.102 --sip-terminal 23 \
     --i-confirm-the-intercom-will-start-a-call
 """
@@ -47,6 +50,9 @@ async def wait_for_ring(viana, args) -> bool:
         channel = await common.open_channel(viana, session, args)
 
         def on_envelope(envelope) -> None:
+            state = common.format_call_state(envelope.json)
+            if state is not None:
+                print(f"{datetime.now():%H:%M:%S} calls: {state}")
             if ring.is_door_ring(envelope):
                 rang.set()
 
@@ -55,6 +61,8 @@ async def wait_for_ring(viana, args) -> bool:
         try:
             await asyncio.wait_for(rang.wait(), args.wait)
             print(f"{datetime.now():%H:%M:%S} doorbell")
+            if args.observe:
+                await asyncio.sleep(args.observe)
             return True
         except asyncio.TimeoutError:
             print("no doorbell within the wait time")
@@ -67,10 +75,13 @@ async def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base-ip", required=True)
     parser.add_argument("--sip-terminal", required=True)
-    parser.add_argument(common.CONFIRM_FLAG, dest="confirmed", action="store_true", required=True)
+    parser.add_argument(common.CONFIRM_FLAG, dest="confirmed", action="store_true")
+    parser.add_argument("--observe", type=float, default=0.0, help="do not answer; print the call state for this long")
     parser.add_argument("--volume", type=float, default=0.1, help="tone level, fraction of full scale")
     parser.add_argument("--wait", type=float, default=300.0)
     opts = parser.parse_args()
+    if not (opts.confirmed or opts.observe > 0):
+        parser.error(f"answering needs {common.CONFIRM_FLAG}")
     if not 0 < opts.volume <= 1:
         parser.error("--volume takes a value above 0 and up to 1")
 
@@ -83,10 +94,12 @@ async def main() -> int:
             "--attr", '{"connectKind": 1}',
             "--base-ip", opts.base_ip, "--sip-terminal", opts.sip_terminal,
         ])
-        args.wait = opts.wait
+        args.wait, args.observe = opts.wait, opts.observe
         viana = common.load_viana()
         if not await wait_for_ring(viana, args):
             return 1
+        if args.observe:
+            return 0
         code = await common.run_connect(viana, args)
         print(f"{datetime.now():%H:%M:%S} finished")
         return code
