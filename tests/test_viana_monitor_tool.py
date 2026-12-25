@@ -246,3 +246,12 @@ async def test_disconnect_is_sent_even_when_the_base_never_answers(tool, tmp_pat
     assert await tool.run_connect(viana, args) == 1
     assert '"request": "connect"' in sent[0]
     assert any('"request": "disconnect"' in text for text in sent[1:])
+
+
+def test_format_call_state_keeps_only_names_and_flags(tool):
+    payload = {"request": "notifyState", "attr": {"callStateArray": [
+        {"smartPNo": 1, "mainCall": {"deviceName": "door", "deviceNo": 1, "isRingSetting": True}, "subCallArray": []},
+        {"smartPNo": 2, "mainCall": {}, "subCallArray": [{"deviceName": "nwcam", "deviceNo": 1, "isRingSetting": False}]},
+    ]}}
+    assert tool.format_call_state(payload) == "1:door1 ringing 2:-+nwcam1"
+    assert tool.format_call_state({"attr": {}}) is None
