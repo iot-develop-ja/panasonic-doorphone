@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Experiment: wait for the doorbell, then join the door unit and play a short sound.
+"""Experiment: wait for the doorbell, answer it and play a short sound at the door unit.
 
-It listens for the door ring, then runs the same flow that is known to reach the door unit while
-idle (monitor connect, connectChange, voice RTP). Whether the base accepts this during a ring is
-what the experiment finds out. Close the official app and disable the Home Assistant integration first.
+The answer is a "connect" with connectKind 1 (talk) to the door unit, which is what the official app
+sends when its answer button is pressed; voice RTP then carries the same mark as usual. Close the official app and disable the Home Assistant integration first.
 
   python tools/viana_ring_answer.py --base-ip 192.168.10.102 --sip-terminal 23 \
     --i-confirm-the-intercom-will-start-a-call
@@ -79,7 +78,9 @@ async def main() -> int:
         tone = Path(tmp) / "tone.wav"
         write_tone(tone, opts.volume)
         args = common.parse_args([
-            "--connect", "15", common.CONFIRM_FLAG, "--talk", "--send-audio", str(tone),
+            "--connect", "15", common.CONFIRM_FLAG, "--send-audio", str(tone),
+            # answering a ring is a connect with connectKind 1 (talk), as the official app does
+            "--attr", '{"connectKind": 1}',
             "--base-ip", opts.base_ip, "--sip-terminal", opts.sip_terminal,
         ])
         args.wait = opts.wait

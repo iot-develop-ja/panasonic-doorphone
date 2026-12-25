@@ -30,3 +30,9 @@
 
 公式アプリは接続直後から音声（無音）を流し続け、マイクを押すと同じ流れで声が入る。試験の音は大きく出るので、音量10%程度から試す。
 未確認: 呼び鈴の呼び出しへの応答、他の端末が応答済みかの判定、`connectChange` で通話をやめる要求。
+
+## 呼び鈴への応答（2026-12-25 公式アプリの記録で確認）
+
+公式アプリの「応答」は、呼び鈴中に `connect` を `connectKind: 1`、`deviceInfo` は `door` 1、SDPあり（音声 `sendrecv`）で送る。`connectChange` は送らない。音声RTPの先頭バイトは `0x83`。終了は `disconnect`（`disconnectKind: 0`）。
+
+試験ツールは `tools/viana_ring_answer.py`。このツールでの応答は未確認。
