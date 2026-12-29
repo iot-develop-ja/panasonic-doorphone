@@ -131,6 +131,8 @@ class Capture:
         self._audio = open(os.open(self.audio_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb")
 
     def on_nal(self, nal: bytes) -> None:
+        # the depacketizer hands over Annex B units; the header byte follows the start code
+        nal = nal.removeprefix(START_CODE)
         if not nal:
             return
         nal_type = nal[0] & 0x1F
