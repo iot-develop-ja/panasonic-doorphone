@@ -26,7 +26,7 @@
 
 | 項目 | 意味 |
 |---|---|
-| `mainCall.deviceName` | `door` = ドアホン、`nwcam` = センサーカメラ |
+| `mainCall.deviceName` | `door` = ドアホン、`nwcam` = センサーカメラ、`wcam` = ワイヤレスカメラ |
 | `mainCall.deviceNo` | 機器番号（今は1） |
 | `mainCall.isRingSetting` | 呼び出し中か。呼び鈴で `true` |
 | `mainCall.ringCounter` | 呼び出し回数 |
@@ -34,6 +34,7 @@
 
 - 呼び鈴: `door` + `isRingSetting=true`
 - 人感（センサーカメラ）: `nwcam` + `isRingSetting=false`（映像だけ配られる）
+- 人感（ワイヤレスカメラ）: `wcam` + `isRingSetting=true`。形は呼び鈴と同じなので `deviceName` が `door` のときだけ呼び鈴にする
 - 玄関に近づくと、呼び鈴の前に `nwcam` の通知が来ることがある
 - 呼び出しは30秒くらい続く
 - 同じ呼び鈴で映像の接続情報が2回届くことがある（数秒後に再送）
@@ -58,6 +59,23 @@
 3. 以降は上と同じ（キープアライブ → チャレンジ → 映像と音声）
 
 使っている間は、他の端末や親機の画面は「使用中」になる。呼び鈴の映像とは別の仕組み。
+
+## 端末ID（HTTPSの `sipnum`）と手順
+
+親機のHTTPS（`/cgi-bin/devm_request.cgi` など）は `sipnum=<疑似MAC>@<16桁>` で端末を見分ける。
+
+- 後半の16桁は、`alps.pem`（証明書）のシリアル番号の生バイト16個を **ASCII文字として** 読んだもの。整数にして桁数を揃えた値は別物で、親機が未知の端末と見て、どの要求も `result=1`（処理中）のまま返らなくなる
+- 要求の本文・ヘッダーの順番（Accept, Content-type, Content-Length, Host, Connection）・1本のkeep-alive接続は公式アプリと同じにする
+
+## ワイヤレスカメラ（wcam）の映像
+
+SIP登録（約1秒待つ）→ HTTPSで `1001`（生存確認）→ `347`（映像の要求）→ `devm_confirm_result.cgi` を `result=0` まで繰り返す。`347` の本文は `isStopRecord`、`enableFunctionsCamera=1`、`leftDeviceNo`、`rightDeviceNo`、`IPAddress`、`videoPort`（自分のUDP受信ポート）、`soundPort=-1`、`isMultiCamera=true`、`dispKind=4`。
+
+- 確定した応答の `data.videoPort` が親機側の宛先。同じ受信ソケットから12バイトのUDPを即時と5秒ごとに送ると、親機から RTP（PT97）が届く
+- `348`（`cameraSpeed=0`）を5.2秒おきに送る。応答にカメラごとの `isAlert`・`recordStatus` が入る
+- 終了は `303`。同じ接続が切れていることがあるので、つなぎ直して送る
+- 映像は暗号なしのH.264。親機は640x480の画面を作り、`leftDeviceNo` のカメラを左上の4分の1に入れる（その部分だけ切り出す）
+- 公式アプリが裏で動いていても取得できる
 
 ## SIP登録（映像を受けるのに必須）
 
@@ -85,6 +103,7 @@
 | 映像が来てもチャレンジが繰り返される | チャレンジ応答の先頭がCC=1だった | CC=3 |
 | 呼び出しが約6秒で終わる | 通知への返事を親機に送った | 返事を送らない |
 | 人感の映像を録って呼び鈴を取りこぼす | `nwcam` の映像も同じ形で配られる | `door` + 呼び出し中だけ録画 |
+| 親機の要求が `result=1` のままで終わらない（`105` でも `347` でも） | `sipnum` の後半を整数で作っていた | 証明書シリアルの生バイトをASCIIで読む |
 | 連続でモニターすると親機が応答しない | 前の通話の終了処理が間に合っていない | 切断後に少し待つ |
 
 ## 公式アプリ（C330実機）の観察方法

@@ -130,9 +130,30 @@ async def run_get_state(viana, args) -> int:
     return 0
 
 
+def format_call_state(payload: dict | None) -> str | None:
+    """One line per notice showing who is in which call; only device names and flags are kept."""
+    calls = ((payload or {}).get("attr") or {}).get("callStateArray")
+    if not isinstance(calls, list):
+        return None
+
+    def one(call) -> str:
+        if not isinstance(call, dict) or not call.get("deviceName"):
+            return "-"
+        ringing = " ringing" if call.get("isRingSetting") is True else ""
+        return f"{call['deviceName']}{call.get('deviceNo', '')}{ringing}"
+
+    slots = []
+    for entry in calls:
+        if isinstance(entry, dict):
+            subs = "".join(f"+{one(sub)}" for sub in entry.get("subCallArray") or [])
+            slots.append(f"{entry.get('smartPNo')}:{one(entry.get('mainCall'))}{subs}")
+    return " ".join(slots)
+
+
 async def run_connect(viana, args) -> int:
     calls = importlib.import_module("viana_standalone.calls")
     capture_mod = importlib.import_module("viana_standalone.capture")
+    ring_mod = importlib.import_module("viana_standalone.ring")
     base_id = read_base_viana_id(args.app_dir)
     local_ip = args.local_ip or local_ip_towards(args.base_ip)
     kick_ids = itertools.count(int(time.time()) & 0xFFFFFFF0)
@@ -172,11 +193,15 @@ async def run_connect(viana, args) -> int:
         def on_envelope(envelope) -> None:
             if envelope.json is not None:
                 print("inbound:", json.dumps(describe_value(envelope.json), ensure_ascii=False))
+                state = format_call_state(envelope.json)
+                if state is not None:
+                    print("calls:", state)
                 door = (envelope.json.get("attr") or {}).get("doorState")
                 if door:
                     print("doorState:", json.dumps(door, ensure_ascii=False))
             session_obj.handle_kick(envelope)
-            if envelope.root == "request" and envelope.kick_id is not None:
+            # acknowledging a ring notice cuts the ring short, so leave those unanswered
+            if envelope.root == "request" and envelope.kick_id is not None and not ring_mod.is_door_ring(envelope):
                 asyncio.get_running_loop().create_task(channel.send(calls.build_status_ack(envelope.kick_id, base_id)))
 
         async def send_kick(text: str) -> None:
@@ -194,7 +219,19 @@ async def run_connect(viana, args) -> int:
             print(f"starting the monitor call for {args.connect:.0f}s (local address {local_ip})")
             await session_obj.start()
             print("the base accepted the call; receiving")
-            await asyncio.sleep(args.connect)
+            if args.send_audio:
+                audio_mod = importlib.import_module("viana_standalone.audio")
+                frames = audio_mod.load_frames(str(args.send_audio))
+                if args.talk:
+                    await session_obj.start_talk()
+                    print("sent connectChange (talk)")
+                # the official app streams from the start of the call (silence while the mic is idle)
+                frames = audio_mod.silence_frames(args.audio_delay) + frames
+                sent = await audio_mod.play_frames(session_obj.send_audio, frames)
+                print(f"sent {sent} of {len(frames)} audio frames (20 ms each)")
+                await asyncio.sleep(max(0.0, args.connect - args.audio_delay - sent * audio_mod.FRAME_SECONDS))
+            else:
+                await asyncio.sleep(args.connect)
         except viana.MonitorError as err:
             print(f"monitor failed: {err}")
             code = 1
@@ -244,6 +281,9 @@ def parse_args(argv=None):
     parser.add_argument("--attr", help='JSON merged into the connect "attr" (experiments), e.g. {"isSlowSpeedVideoReception": true}')
     parser.add_argument("--device-name", default="door", help="door (door unit) or nwcam (sensor camera)")
     parser.add_argument("--door-no", type=int, default=1)
+    parser.add_argument("--send-audio", type=Path, help="WAV (16-bit PCM) or raw 8 kHz A-law file to play to the door unit during --connect")
+    parser.add_argument("--talk", action="store_true", help="send connectChange (connectKind 1, the official app's mic button) before the audio")
+    parser.add_argument("--audio-delay", type=float, default=2.0, help="seconds to wait after the call starts before sending audio")
     parser.add_argument("--wait", type=float, default=12.0)
     args = parser.parse_args(argv)
     if args.connect is not None:

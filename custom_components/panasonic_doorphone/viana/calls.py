@@ -70,6 +70,22 @@ def build_disconnect(kick_id: int, base_viana_id: str, seq_no: int) -> str:
     return build_kick("kickTerminal", kick_id, base_viana_id, [("JSON", payload)])
 
 
+def build_connect_change(
+    kick_id: int, base_viana_id: str, seq_no: int, door_no: int = 1, device_name: str = "door", connect_kind: int = 1
+) -> str:
+    """The request the official app sends after a monitor connect when the mic button is pressed
+    (connectKind 1 = talk). Seen in a captured session, no SDP."""
+    payload = json.dumps(
+        {
+            "request": "connectChange",
+            "attr": {"deviceInfo": {"deviceNo": door_no, "deviceName": device_name}, "connectKind": connect_kind},
+            "seqNo": seq_no,
+            "inHouse": True,
+        }
+    )
+    return build_kick("kickTerminal", kick_id, base_viana_id, [("JSON", payload)])
+
+
 def build_status_ack(kick_id: int, base_viana_id: str) -> str:
     return build_kick("kick", kick_id, base_viana_id, [("status", "0")])
 
