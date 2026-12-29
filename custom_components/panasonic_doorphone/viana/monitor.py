@@ -149,6 +149,16 @@ class MonitorSession:
             transport.close()
         self._transports.clear()
 
+    async def start_talk(self) -> None:
+        """Switch the running monitor call to a talk call (the official app's mic button)."""
+        if not self.active:
+            raise MonitorError("not running")
+        await self._send_kick(
+            calls.build_connect_change(
+                next(self._kick_ids), self._base_id, next(self._seq_nos), self._door_no, self._device_name
+            )
+        )
+
     def send_audio(self, pcma_payload: bytes) -> bool:
         """Send one 20 ms PCMA frame (160 bytes) to the base; used to talk through the intercom."""
         return self.audio is not None and self.audio.send_payload(pcma_payload, 160)
